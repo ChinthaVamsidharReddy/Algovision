@@ -371,3 +371,9 @@ Six more row-based stories: best time to buy and sell stock (a shopper rememberi
 - Pilot: `queue-enqueue-dequeue` — people walk to the back of the line (enqueue), the front person is served, gets a ticket and walks away (dequeue). Identity is kept by replaying item-count changes.
 - three.js (`three@^0.187`) loads only when a 3D story is shown. Falls back to the classic 2D scene when WebGL is missing; "3D view / Classic view" toggle is remembered (`av-story-view`). Reduced motion snaps instantly; the loop pauses when off-screen; floor/background follow the light/dark theme.
 - Tests: `test/scene3d.test.tsx` (7), `e2e/scene3d.mjs`. Next: convert more stories scene by scene (stack, sorting, …).
+
+### Batch 20 – 3D scenes for row, stack/queue and linked-list stories
+- Generic scene builders in `src/lib/scene3d/generic-scenes.ts` derive a 3D description from what each story's classic frame already shows, so ~66 stories became 3D with no per-story code: `describeRow` (kids in a line; height = value for sorting stories or the story's own bar; mascots float above the cell they stand at), `describePile` (stack = plates on a rack with a worker and the waiting items as crates; queue = people in a line; a story's own `scene3d`, such as the ticket counter, still wins), `describeChain` (linked list = a train of wagons with couplings; wagons keep identity so reversals move the real wagons).
+- `src/lib/scene3d/identity.ts` (`trackIds`) keeps one identity per item across steps (swaps, pops from either end, windows moving on).
+- Stage gained plates, crates, emoji mascots, faces, person size, vertical movement and a taller camera. The 3D/Classic toggle is shared (`components/story/view3d.tsx`). Trees, graphs, grids and tries are still classic.
+- Tests: 11 in `test/scene3d.test.tsx`; E2E `scene3d.mjs` extended; story/smoke E2E pin the classic view (3D speed depends on the graphics card).

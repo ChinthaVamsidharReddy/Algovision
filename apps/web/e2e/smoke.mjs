@@ -21,6 +21,8 @@ const check = (name, ok, detail = "") => {
 const browser = await chromium.launch();
 async function session(opts, fn) {
   const ctx = await browser.newContext(opts);
+  // step latency is measured on the classic pictures; 3D drawing speed depends on the graphics card (this sandbox draws 3D on the CPU)
+  await ctx.addInitScript(() => { try { localStorage.setItem("av-story-view", "classic"); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   const problems = [];
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));

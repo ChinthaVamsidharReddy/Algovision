@@ -145,6 +145,8 @@ const CASES = [
 const browser = await chromium.launch();
 for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 375, height: 800 }]]) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  // these checks read the classic cells; the 3D pictures are covered by scene3d.mjs
+  await ctx.addInitScript(() => { try { localStorage.setItem("av-story-view", "classic"); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -209,7 +211,7 @@ for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["ph
       check(`${tag}: the chain scene scales down on the phone and stays reachable`, (fit.nodes > 0 || fit.empty) && fit.scale <= 1 && fit.focusable, JSON.stringify(fit));
     } else if (label === "phone" && c.id === "queue-enqueue-dequeue") {
       // The 3D scene is a canvas scaled to the phone width, kept reachable in a focusable area.
-      const fit = await page.getByTestId("story-scroll").evaluate((el) => ({ scale: Number(el.dataset.scale), canvas: el.querySelectorAll('[data-testid="scene3d-canvas"]').length, cells: el.querySelectorAll('[data-testid="story-cell"]').length, focusable: el.tabIndex === 0 }));
+      const fit = await page.getByTestId("story-scroll").evaluate((el) => ({ scale: Number(el.dataset.scale), canvas: el.querySelectorAll('[data-testid="scene3d-canvas"]').length, cells: el.querySelectorAll('[data-testid="story-node"]').length, focusable: el.tabIndex === 0 }));
       check(`${tag}: the 3D scene (or its classic fallback) fits the phone and stays reachable`, (fit.canvas === 1 || fit.cells > 0) && fit.scale <= 1 && fit.focusable, JSON.stringify(fit));
     } else if (label === "phone") {
       const fit = await page.getByTestId("story-scroll").evaluate((el) => ({ scale: Number(el.dataset.scale), sideways: el.scrollWidth > el.clientWidth + 1, cells: el.querySelectorAll('[data-testid="story-cell"]').length, focusable: el.tabIndex === 0 }));

@@ -47,5 +47,5 @@ export default function SceneCanvas({ scene, width, height }: { scene: Scene3D; 
     stage.current.update(scene, reduce === true);
   }, [scene]);
 
-  return <canvas ref={canvas} style={{ width, height }} data-testid="scene3d-canvas" data-people={scene.actors.filter((a) => a.kind === "person" && !a.exit).length} className="absolute left-0 top-0 rounded-lg" />;
+  return <canvas ref={canvas} style={{ width, height }} data-testid="scene3d-canvas" data-people={scene.actors.filter((a) => a.kind === "person" && !a.exit).length} data-plates={scene.actors.filter((a) => a.kind === "plate" && !a.exit).length} className="absolute left-0 top-0 rounded-lg" />;
 }

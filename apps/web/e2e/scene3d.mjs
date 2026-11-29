@@ -56,10 +56,30 @@ for (const [device, viewport] of [["desktop", { width: 1280, height: 900 }], ["p
   await page.getByTestId("scene3d-canvas").waitFor({ timeout: 10000 });
   check(`${device}: switching back to 3D works`, true);
 
-  // the stack story has no 3D scene yet and keeps its classic one
+  // stack stories: a rack of plates, one plate per item
   await page.goto(`${base}/algorithms/stack-push-pop`, { waitUntil: "load" });
-  await page.getByTestId("story").waitFor();
-  check(`${device}: stories without a 3D scene are unchanged`, (await page.getByTestId("scene3d-canvas").count()) === 0 && (await page.getByTestId("story-view-toggle").count()) === 0);
+  await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(200); }
+  await page.waitForTimeout(1500);
+  const plates = Number((await page.getByTestId("story-board").innerText()).match(/(\d+)\s*$/)?.[1] ?? NaN);
+  check(`${device}: the rack shows one plate per item in the stack`, Number(await page.getByTestId("scene3d-canvas").getAttribute("data-plates")) === plates, `plates ${plates}`);
+  if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-stack.png` });
+  // row stories: one person per cell, sorting kids change places
+  await page.goto(`${base}/algorithms/bubble-sort`, { waitUntil: "load" });
+  await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
+  const cells0 = Number(await page.getByTestId("scene3d-canvas").getAttribute("data-people"));
+  check(`${device}: a row story shows a person for every cell`, cells0 >= 3, `${cells0} people`);
+  const rowPics = new Set();
+  for (let i = 0; i < 10; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(700); rowPics.add((await page.getByTestId("scene3d-canvas").screenshot()).toString("base64")); }
+  check(`${device}: the row scene changes as the sort runs`, rowPics.size >= 5, `${rowPics.size} pictures`);
+  if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-row.png` });
+  // linked list: a train with one wagon per node
+  await page.goto(`${base}/algorithms/linked-list-find-middle`, { waitUntil: "load" });
+  await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300); }
+  await page.waitForTimeout(1200);
+  check(`${device}: a linked list is drawn as a 3D scene that is not blank`, (await page.getByTestId("scene3d-canvas").screenshot()).length > 6000);
+  if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-chain.png` });
   check(`${device}: no page errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

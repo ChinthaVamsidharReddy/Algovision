@@ -83,3 +83,84 @@ describe("queue story without 3D support", () => {
     expect(screen.queryByTestId("story-view-toggle")).toBeNull();
   });
 });
+
+describe("the generic 3D scenes (every row story and every stack or queue story)", () => {
+  it("describes every step of every row story on every vector: one person per cell, unique figures, nothing invalid", async () => {
+    const { STORIES: rows } = await import("../src/lib/stories");
+    const { describeRow } = await import("../src/lib/scene3d/generic-scenes");
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    for (const story of rows) {
+      const vs = JSON.parse(readFileSync(resolve(process.cwd(), "../../packages/algorithms/content", story.id, "vectors.json"), "utf8")) as { name: string; input: unknown }[];
+      for (const v of vs.slice(0, 4)) {
+        const r = runAlgorithm(story.id, v.input, resolveLimits("standard"));
+        if (!r.ok) throw new Error(story.id);
+        const t = r.trace as unknown as Parameters<typeof describeRow>[2];
+        for (const s of t.steps) {
+          const d = describeRow(story, s, t);
+          const where = `${story.id} / ${v.name} / step ${s.index}`;
+          const ids = d.actors.map((a) => a.id);
+          expect(new Set(ids).size, where).toBe(ids.length);
+          expect(d.actors.filter((a) => a.kind === "person").length, where).toBe(story.frame(s, t).cells.length);
+          for (const a of d.actors) {
+            expect(Number.isFinite(a.x) && Number.isFinite(a.z), where).toBe(true);
+            expect(`${a.label ?? ""}${a.name ?? ""}`, where).not.toMatch(/undefined|NaN|null/);
+          }
+        }
+      }
+    }
+  });
+  it("describes every step of every stack and queue story: plates match the stack, people match the line, ids unique", async () => {
+    const { PILE_STORIES } = await import("../src/lib/stories");
+    const { describePile } = await import("../src/lib/scene3d/generic-scenes");
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    for (const story of PILE_STORIES) {
+      const vs = JSON.parse(readFileSync(resolve(process.cwd(), "../../packages/algorithms/content", story.id, "vectors.json"), "utf8")) as { name: string; input: unknown }[];
+      for (const v of vs.slice(0, 4)) {
+        const r = runAlgorithm(story.id, v.input, resolveLimits("standard"));
+        if (!r.ok) throw new Error(story.id);
+        const t = r.trace as unknown as Parameters<typeof describePile>[2];
+        for (const s of t.steps) {
+          const d = describePile(story, s, t);
+          const where = `${story.id} / ${v.name} / step ${s.index}`;
+          const ids = d.actors.map((a) => a.id);
+          expect(new Set(ids).size, where).toBe(ids.length);
+          const kind = story.shape === "stack" ? "plate" : "person";
+          if (story.id !== "queue-enqueue-dequeue") expect(d.actors.filter((a) => a.kind === kind && !a.exit).length, where).toBe(s.state.items.length);
+        }
+      }
+    }
+  });
+  it("keeps identity: swapped people are the same people, a pop removes only the top plate", async () => {
+    const { trackIds } = await import("../src/lib/scene3d/identity");
+    const ids = trackIds([["3", "1", "2"], ["1", "3", "2"], ["1", "3"], ["1", "3", "9"]]);
+    expect(ids[1]).toEqual([ids[0]![1], ids[0]![0], ids[0]![2]]);
+    expect(ids[2]).toEqual([ids[1]![0], ids[1]![1]]);
+    expect(ids[3]!.slice(0, 2)).toEqual(ids[2]);
+    expect(ids[3]![2]).not.toBe(ids[0]![2]);
+    expect(trackIds([["a", "b", "c"], ["b", "c"]])[1]).toEqual([1, 2]);
+  });
+  it("describes every step of every linked-list story as a train: one wagon per node, unique figures", async () => {
+    const { CHAIN_STORIES } = await import("../src/lib/stories");
+    const { describeChain } = await import("../src/lib/scene3d/generic-scenes");
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    for (const story of CHAIN_STORIES) {
+      const vs = JSON.parse(readFileSync(resolve(process.cwd(), "../../packages/algorithms/content", story.id, "vectors.json"), "utf8")) as { name: string; input: unknown }[];
+      for (const v of vs.slice(0, 4)) {
+        const r = runAlgorithm(story.id, v.input, resolveLimits("standard"));
+        if (!r.ok) throw new Error(story.id);
+        const t = r.trace as unknown as Parameters<typeof describeChain>[2];
+        for (const s of t.steps) {
+          const d = describeChain(story, s, t);
+          const where = `${story.id} / ${v.name} / step ${s.index}`;
+          const ids = d.actors.map((a) => a.id);
+          expect(new Set(ids).size, where).toBe(ids.length);
+          expect(d.actors.filter((a) => a.kind === "crate").length, where).toBe(s.state.nodes.length);
+          for (const a of d.actors) expect(Number.isFinite(a.x) && Number.isFinite(a.z), where).toBe(true);
+        }
+      }
+    }
+  });
+});

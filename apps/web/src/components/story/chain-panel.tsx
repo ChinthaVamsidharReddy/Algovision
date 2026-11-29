@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import { layoutLinkedList, NODE_H, NODE_W, PAD_X, PTR_W } from "@/lib/linked-list-layout";
 import type { ChainFrame, ChainStory, LinkedListTrace } from "@/lib/stories/types";
+import { describeChain } from "@/lib/scene3d/generic-scenes";
 import { StoryShell, TONE } from "./story-panel";
+import { SCENE_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
 const ACTOR_H = 52; // emoji + name
 const BAND = ACTOR_H + 12; // room above every row of nodes for the characters
@@ -24,7 +26,12 @@ export function ChainPanel({ story, step, trace }: { story: ChainStory; step: Ex
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   const endX = layout.width - PAD_X + 40;
 
-  return <StoryShell meta={story} content={frame} finished={finished} scene={{ width, height, children: <ChainScene frame={frame} layout={layout} byId={byId} width={width} height={height} endX={endX} hasEnd={hasEnd} /> }} />;
+  const webgl = useWebgl();
+  const [view, setView] = useView();
+  const desc3d = useMemo(() => (webgl === true && view === "3d" ? describeChain(story, step, trace) : null), [story, step, trace, webgl, view]);
+  const toolbar = webgl === true && <ViewToggle real={desc3d !== null} onChange={setView} />;
+  if (desc3d) return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar} scene={{ width: SCENE_W, height: SCENE_H, children: <SceneCanvas scene={desc3d} width={SCENE_W} height={SCENE_H} /> }} />;
+  return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar || undefined} scene={{ width, height, children: <ChainScene frame={frame} layout={layout} byId={byId} width={width} height={height} endX={endX} hasEnd={hasEnd} /> }} />;
 }
 
 function ChainScene({ frame, layout, byId, width, height, endX, hasEnd }: { frame: ChainFrame; layout: ReturnType<typeof layoutLinkedList>; byId: Map<string, { x: number; y: number }>; width: number; height: number; endX: number; hasEnd: boolean }) {

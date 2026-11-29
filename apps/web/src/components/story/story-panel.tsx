@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import type { Story, StoryFrame } from "@/lib/stories";
 import type { ArrayTrace, StoryMeta, Tone } from "@/lib/stories/types";
+import { describeRow } from "@/lib/scene3d/generic-scenes";
+import { SCENE_H as SCENE3D_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
 const PITCH = 72; // px between cell centres
 const CELL = 64;
@@ -171,7 +173,12 @@ export function StoryPanel({ story, step, trace }: { story: Story; step: Executi
   const frame = useMemo(() => story.frame(step, trace), [story, step, trace]);
   const finished = step.index === trace.steps.length - 1;
   const width = Math.max(frame.cells.length, 1) * PITCH;
-  return <StoryShell meta={story} content={frame} finished={finished} scene={{ width, height: SCENE_H, children: <RowScene frame={frame} /> }} />;
+  const webgl = useWebgl();
+  const [view, setView] = useView();
+  const desc3d = useMemo(() => (webgl === true && view === "3d" ? describeRow(story, step, trace) : null), [story, step, trace, webgl, view]);
+  const toolbar = webgl === true && <ViewToggle real={desc3d !== null} onChange={setView} />;
+  if (desc3d) return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar} scene={{ width: SCENE_W, height: SCENE3D_H, children: <SceneCanvas scene={desc3d} width={SCENE_W} height={SCENE3D_H} /> }} />;
+  return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar || undefined} scene={{ width, height: SCENE_H, children: <RowScene frame={frame} /> }} />;
 }
 
 function RowScene({ frame }: { frame: StoryFrame }) {
