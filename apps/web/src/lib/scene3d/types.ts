@@ -4,7 +4,7 @@
  */
 export type ActorKind = "person" | "clerk" | "plate" | "crate" | "sprite" | "orb" | "tile" | "house" | "item";
 /** Everyday objects a row story can use instead of people: books on a shelf, cars in a row, buildings with rain water, lamps, coin stacks, jars. */
-export type ItemKind = "crate" | "book" | "car" | "building" | "lamp" | "coin" | "jar" | "water";
+export type ItemKind = "chair" | "cup" | "pencil" | "locker" | "step" | "crate" | "book" | "car" | "building" | "lamp" | "coin" | "jar" | "water";
 
 export interface Actor3D {
   /** Stable across steps, so the same person is the same figure and walks between places. */

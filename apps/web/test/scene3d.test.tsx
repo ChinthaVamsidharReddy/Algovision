@@ -197,4 +197,17 @@ describe("the generic 3D scenes (every row story and every stack or queue story)
       }
     }
   });
+  it("every object look names a real story and a kind the stage can build", async () => {
+    const { LOOKS } = await import("../src/lib/scene3d/looks");
+    const { STORIES: rows } = await import("../src/lib/stories");
+    const ids = new Set(rows.map((x) => x.id));
+    const kinds = ["chair", "cup", "pencil", "locker", "step", "crate", "book", "car", "building", "lamp", "coin", "jar"];
+    for (const [id, look] of Object.entries(LOOKS)) {
+      expect(ids.has(id), id).toBe(true);
+      expect(kinds, id).toContain(look);
+    }
+    // the stories that say nothing keep people only when people are the point
+    const people = rows.filter((x) => !x.look && !LOOKS[x.id]).map((x) => x.id).sort();
+    expect(people).toEqual(["bubble-sort", "find-duplicate-floyd", "first-repeating-element", "majority-element-boyer-moore", "remove-duplicates-sorted", "selection-sort", "three-sum-count"].filter((id) => !rows.find((x) => x.id === id)?.look).sort());
+  });
 });

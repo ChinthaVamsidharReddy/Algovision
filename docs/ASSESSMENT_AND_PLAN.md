@@ -387,3 +387,9 @@ Six more row-based stories: best time to buy and sell stock (a shopper rememberi
 - Every algorithm in the catalogue now has a story (111 + 24 more row stories; a test asserts the catalogue is fully covered).
 - Row stories can choose a `look` for their 3D scene: person (default), book, building (with rain water via `StoryCell.extra`), lamp (lit = 1), coin stack, jar (liquid level), car, crate. Object height follows the numbers across the whole trace (negatives supported), and an object keeps its identity when it moves.
 - New stories: count-set-bits-kernighan, power-of-two-check (switchboard of lamps), gcd-euclid (two jars), prime-factorization and sieve-of-eratosthenes (coins), rotate-array (parked cars), trapping-rain-water (buildings and rain), merge-intervals and activity-selection (appointment cards / classes), next-permutation and longest-increasing-subsequence and longest-subarray-sum-at-most (books), min-jumps-to-end (frog on crates), three-sum-count (kids), decode-ways and smallest-subarray-sum and unique-paths (jars), house-robber-circular (colony of buildings), knapsack-01-1d, max-product-subarray, subset-sum-count (coins), subset-sum-dp (lamps for reachable totals), generate-parentheses-count (bracket tiles), n-queens-count (queens' seating).
+
+### Batch 23 — Everyday objects for every older story (3D)
+- `src/lib/scene3d/looks.ts`: central `LOOKS` map giving each older row story a daily-life object (books, chairs, lockers, cups, pencils, stairs, coins, jars, crates, lamps, buildings) instead of people. New ItemKinds: chair, cup, pencil, locker, step (stage `buildItem`). People kept where the story is about people.
+- No trace-schema change; classic 2D fallback and view toggle unchanged.
+- Tests: tsc clean, eslint clean, vitest 862/862, E2E scene3d, story, smoke (439/439) pass.
+- Known: small label overlap in Dutch-flag scene; mascots are emoji.

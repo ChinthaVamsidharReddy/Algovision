@@ -1,6 +1,7 @@
 import type { ExecutionStep } from "@algovision/trace-schema";
 import { chainIds, type ArrayTrace, type ChainStory, type LinkedListTrace, type PileStory, type PileTrace, type Story, type Tone } from "@/lib/stories/types";
 import { trackIds } from "./identity";
+import { LOOKS } from "./looks";
 import type { Actor3D, Prop3D, Scene3D } from "./types";
 
 /** One colour language for every 3D story, matching the classic scenes: blue is plain, amber is being looked at, orange is compared, green is done, grey is set aside. */
@@ -13,14 +14,14 @@ export const TONE_COLOR: Record<Tone, number> = { plain: 0x60a5fa, dim: 0x9ca3af
  * A cell that moves to another place (a swap) is the same person walking there.
  */
 export function describeRow(story: Story, step: ExecutionStep<"array">, trace: ArrayTrace): Scene3D {
-  const look = story.look ?? "person";
+  const look = story.look ?? LOOKS[story.id] ?? "person";
   const frames = trace.steps.filter((s) => s.index <= step.index).map((s) => story.frame(s, trace));
   const ids = trackIds(frames.map((f) => f.cells.map((c) => c.main)));
   const frame = frames[frames.length - 1]!;
   const mine = ids[ids.length - 1]!;
   const n = frame.cells.length;
   const widest = Math.max(1, ...trace.steps.map((s) => story.frame(s, trace).cells.length));
-  const gap = look === "book" ? 0.85 : widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
+  const gap = look === "book" || look === "pencil" ? 0.85 : look === "locker" ? 1.0 : widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
   const sized = frame.cells.every((c) => c.bar !== undefined);
   // sorting stories line kids up by height: a kid's height follows the number when the story gives no bar of its own
   const first = trace.steps[0] ? story.frame(trace.steps[0], trace).cells.map((c) => Number(c.main)) : [];
@@ -51,7 +52,7 @@ export function describeRow(story: Story, step: ExecutionStep<"array">, trace: A
     frame.cells.forEach((c, i) => {
       const v = Number(c.main);
       const num = Number.isFinite(v);
-      const h = look === "book" ? 0.5 + 1.3 * (num ? norm(v) : 0.4) : look === "building" ? 0.35 + 2.6 * (num ? norm(v) : 0) : look === "coin" ? 0.14 + 1.2 * (num ? norm(v) : 0) : look === "jar" ? 0.06 + 1.4 * (num ? norm(v) : 0) : look === "lamp" ? 1.1 : 0.8;
+      const h = look === "book" ? 0.5 + 1.3 * (num ? norm(v) : 0.4) : look === "building" ? 0.35 + 2.6 * (num ? norm(v) : 0) : look === "coin" ? 0.14 + 1.2 * (num ? norm(v) : 0) : look === "jar" ? 0.06 + 1.4 * (num ? norm(v) : 0) : look === "lamp" ? 1.1 : look === "pencil" ? 0.5 + 2.0 * (num ? norm(v) : 0.3) : look === "step" ? 0.25 + 1.4 * (num ? norm(v) : 0.2) : look === "chair" ? 0.9 : look === "locker" ? 1.3 : look === "cup" ? 0.6 : 0.8;
       actors.push({ id: `r${mine[i]}`, kind: "item", item: look, x: i * gap, z: 0, from: { x: i * gap, z: 2.6 }, size: h, lit: num && v > 0 && c.tone !== "dim", color: TONE_COLOR[c.tone], label: c.main });
       tallest = Math.max(tallest, h + 0.6);
       if (look === "building" && c.extra && c.extra > 0) {

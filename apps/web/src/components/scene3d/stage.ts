@@ -172,6 +172,10 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     counter: new BoxGeometry(0.7, 1.0, 2.1),
     top: new BoxGeometry(0.95, 0.08, 2.3),
     post: new CylinderGeometry(0.04, 0.04, 1.3, 8),
+    cup: new CylinderGeometry(0.3, 0.22, 0.6, 20),
+    cupRim: new CylinderGeometry(0.31, 0.31, 0.03, 20),
+    pencil: new CylinderGeometry(0.13, 0.13, 1, 6),
+    pencilTip: new CylinderGeometry(0.02, 0.13, 0.08, 6),
     coin: new CylinderGeometry(0.34, 0.34, 1, 24),
     coinTop: new CylinderGeometry(0.28, 0.28, 0.02, 24),
     jarLiquid: new CylinderGeometry(0.3, 0.3, 1, 20),
@@ -245,6 +249,58 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       band.scale.set(0.52, 0.06, 0.74);
       band.position.y = 0.78;
       sc.add(band);
+    } else if (kind === "chair") {
+      const wood = mat(a.color, 0.7);
+      const seat = shown(new Mesh(geo.unit, wood));
+      seat.scale.set(0.62, 0.08, 0.62);
+      seat.position.y = 0.42;
+      node.add(seat);
+      const back = shown(new Mesh(geo.unit, wood));
+      back.scale.set(0.62, 0.5, 0.07);
+      back.position.set(0, 0.7, -0.27);
+      node.add(back);
+      for (const [lx, lz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const) {
+        const leg = new Mesh(geo.unit, mat(0x78350f, 0.8));
+        leg.scale.set(0.06, 0.4, 0.06);
+        leg.position.set(lx, 0.2, lz);
+        node.add(leg);
+      }
+    } else if (kind === "cup") {
+      const cup = shown(new Mesh(geo.cup, mat(a.color, 0.35)));
+      cup.position.y = 0.3;
+      node.add(cup);
+      const rim = new Mesh(geo.cupRim, mat(0xf8fafc, 0.4));
+      rim.position.y = 0.6;
+      node.add(rim);
+      const handle = shown(new Mesh(geo.unit, mat(a.color, 0.35)));
+      handle.scale.set(0.16, 0.26, 0.06);
+      handle.position.set(0.36, 0.34, 0);
+      node.add(handle);
+    } else if (kind === "pencil") {
+      const body = shown(new Mesh(geo.pencil, mat(a.color, 0.4)));
+      body.position.y = 0.5;
+      sc.add(body);
+      const tip = shown(new Mesh(geo.pencilTip, mat(0xf5deb3, 0.7)));
+      tip.position.y = 1.0;
+      sc.add(tip);
+    } else if (kind === "locker") {
+      const box = shown(new Mesh(geo.unit, mat(a.color, 0.5)));
+      box.scale.set(0.72, 1.3, 0.5);
+      box.position.y = 0.65;
+      node.add(box);
+      const door = new Mesh(geo.unit, mat(0x334155, 0.6));
+      door.scale.set(0.6, 1.1, 0.03);
+      door.position.set(0, 0.65, 0.26);
+      node.add(door);
+      const knob = new Mesh(geo.eye, mat(0xfacc15, 0.3));
+      knob.scale.setScalar(1.8);
+      knob.position.set(0.2, 0.65, 0.29);
+      node.add(knob);
+    } else if (kind === "step") {
+      const blk = shown(new Mesh(geo.unit, mat(a.color, 0.7)));
+      blk.scale.set(0.92, 1, 0.92);
+      blk.position.y = 0.5;
+      sc.add(blk);
     } else if (kind === "crate") {
       const box = shown(new Mesh(geo.unit, mat(a.color, 0.7)));
       box.scale.set(0.8, 1, 0.8);
