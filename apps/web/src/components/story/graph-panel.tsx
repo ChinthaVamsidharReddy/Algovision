@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import { GR, layoutGraph } from "@/lib/graph-layout";
 import type { GraphStory, GraphTrace } from "@/lib/stories/types";
+import { describeGraph } from "@/lib/scene3d/map-scenes";
 import { StoryShell, TONE } from "./story-panel";
+import { SCENE_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
 const ACTOR_H = 52; // emoji + name
 const TOP = ACTOR_H + 4; // room above the highest vertex for a character
@@ -18,6 +20,10 @@ const SIDE = 30; // room left and right so characters and weights are not clippe
 export function GraphPanel({ story, step, trace }: { story: GraphStory; step: ExecutionStep<"graph">; trace: GraphTrace }) {
   const frame = useMemo(() => story.frame(step, trace), [story, step, trace]);
   const finished = step.index === trace.steps.length - 1;
+  const webgl = useWebgl();
+  const [view, setView] = useView();
+  const desc3d = useMemo(() => (webgl === true && view === "3d" ? describeGraph(story, step, trace) : null), [story, step, trace, webgl, view]);
+  const toolbar = webgl === true && <ViewToggle real={desc3d !== null} onChange={setView} />;
   const layout = useMemo(() => layoutGraph(step.state), [step.state]);
   const width = layout.size + SIDE * 2;
   const height = layout.size + TOP;
@@ -89,5 +95,6 @@ export function GraphPanel({ story, step, trace }: { story: GraphStory; step: Ex
       })}
     </>
   );
-  return <StoryShell meta={story} content={frame} finished={finished} scene={{ width, height, children: scene }} />;
+  if (desc3d) return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar} scene={{ width: SCENE_W, height: SCENE_H, children: <SceneCanvas scene={desc3d} width={SCENE_W} height={SCENE_H} /> }} />;
+  return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar || undefined} scene={{ width, height, children: scene }} />;
 }

@@ -80,6 +80,24 @@ for (const [device, viewport] of [["desktop", { width: 1280, height: 900 }], ["p
   await page.waitForTimeout(1200);
   check(`${device}: a linked list is drawn as a 3D scene that is not blank`, (await page.getByTestId("scene3d-canvas").screenshot()).length > 6000);
   if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-chain.png` });
+  // trees, graphs, grids and tries
+  for (const [id, label] of [["bst-insert", "tree"], ["dijkstra", "graph"], ["number-of-islands", "grid"], ["trie-insert-search", "trie"]]) {
+    await page.goto(`${base}/algorithms/${id}`, { waitUntil: "load" });
+    await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
+    const pics = new Set();
+    for (let i = 0; i < 5; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(700); pics.add((await page.getByTestId("scene3d-canvas").screenshot()).toString("base64")); }
+    check(`${device}: a ${label} story is a real 3D scene that changes along the run`, pics.size >= 2 && [...pics].every((p) => p.length > 3000), `${pics.size} pictures`);
+    if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-${label}.png` });
+  }
+  // the stories with everyday objects: buildings with rain water, lamps, jars, books
+  for (const [id, label] of [["trapping-rain-water", "buildings"], ["count-set-bits-kernighan", "lamps"], ["gcd-euclid", "jars"], ["longest-increasing-subsequence", "books"], ["rotate-array", "cars"]]) {
+    await page.goto(`${base}/algorithms/${id}`, { waitUntil: "load" });
+    await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
+    const pics = new Set();
+    for (let i = 0; i < 6; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(700); pics.add((await page.getByTestId("scene3d-canvas").screenshot()).toString("base64")); }
+    check(`${device}: the ${label} story is a 3D scene that changes along the run`, pics.size >= 2 && [...pics].every((p) => p.length > 3000), `${pics.size} pictures`);
+    if (shots) await page.screenshot({ path: `${shots}/scene3d-${device}-${label}.png` });
+  }
   check(`${device}: no page errors`, errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

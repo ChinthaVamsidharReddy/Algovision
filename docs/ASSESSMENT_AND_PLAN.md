@@ -377,3 +377,13 @@ Six more row-based stories: best time to buy and sell stock (a shopper rememberi
 - `src/lib/scene3d/identity.ts` (`trackIds`) keeps one identity per item across steps (swaps, pops from either end, windows moving on).
 - Stage gained plates, crates, emoji mascots, faces, person size, vertical movement and a taller camera. The 3D/Classic toggle is shared (`components/story/view3d.tsx`). Trees, graphs, grids and tries are still classic.
 - Tests: 11 in `test/scene3d.test.tsx`; E2E `scene3d.mjs` extended; story/smoke E2E pin the classic view (3D speed depends on the graphics card).
+
+### Batch 21 – 3D scenes for tree, graph, grid and trie stories
+- `src/lib/scene3d/map-scenes.ts`: `describeTree` (fruit on wooden branches, same layout as the normal view), `describeTrie` (letters as fruit on a tree, stars on word ends, waiting letters as crates), `describeGraph` (a town: houses, roads with their weights on signs, the active road glows, badges under houses; viewed from above), `describeGrid` (tables and maps as city-block tiles with values on them).
+- Stage gained orbs, tiles, houses, beams (branches, roads, one-way arrows), floating text signs and a from-above camera tilt. Every story kind now has a 3D scene; the classic scene is the fallback and the toggle is shared.
+- Tests: 12 in `test/scene3d.test.tsx` (all four builders over every vector); E2E `scene3d.mjs` extended.
+
+### Batch 22 – the last 24 stories, with everyday-object 3D scenes
+- Every algorithm in the catalogue now has a story (111 + 24 more row stories; a test asserts the catalogue is fully covered).
+- Row stories can choose a `look` for their 3D scene: person (default), book, building (with rain water via `StoryCell.extra`), lamp (lit = 1), coin stack, jar (liquid level), car, crate. Object height follows the numbers across the whole trace (negatives supported), and an object keeps its identity when it moves.
+- New stories: count-set-bits-kernighan, power-of-two-check (switchboard of lamps), gcd-euclid (two jars), prime-factorization and sieve-of-eratosthenes (coins), rotate-array (parked cars), trapping-rain-water (buildings and rain), merge-intervals and activity-selection (appointment cards / classes), next-permutation and longest-increasing-subsequence and longest-subarray-sum-at-most (books), min-jumps-to-end (frog on crates), three-sum-count (kids), decode-ways and smallest-subarray-sum and unique-paths (jars), house-robber-circular (colony of buildings), knapsack-01-1d, max-product-subarray, subset-sum-count (coins), subset-sum-dp (lamps for reachable totals), generate-parentheses-count (bracket tiles), n-queens-count (queens' seating).

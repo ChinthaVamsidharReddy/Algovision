@@ -46,6 +46,30 @@ import { majorityElementBoyerMooreStory } from "./majority-element-boyer-moore";
 import { singleNumberXorStory } from "./single-number-xor";
 import { climbingStairsStory } from "./climbing-stairs";
 import { fibonacciDpStory } from "./fibonacci-dp";
+import { countSetBitsKernighanStory } from "./count-set-bits-kernighan";
+import { powerOfTwoCheckStory } from "./power-of-two-check";
+import { gcdEuclidStory } from "./gcd-euclid";
+import { primeFactorizationStory } from "./prime-factorization";
+import { sieveStory } from "./sieve-of-eratosthenes";
+import { rotateArrayStory } from "./rotate-array";
+import { trappingRainWaterStory } from "./trapping-rain-water";
+import { mergeIntervalsStory } from "./merge-intervals";
+import { activitySelectionStory } from "./activity-selection";
+import { nextPermutationStory } from "./next-permutation";
+import { minJumpsToEndStory } from "./min-jumps-to-end";
+import { threeSumCountStory } from "./three-sum-count";
+import { decodeWaysStory } from "./decode-ways";
+import { houseRobberCircularStory } from "./house-robber-circular";
+import { knapsack01Story } from "./knapsack-01-1d";
+import { lisStory } from "./longest-increasing-subsequence";
+import { maxProductSubarrayStory } from "./max-product-subarray";
+import { subsetSumCountStory } from "./subset-sum-count";
+import { subsetSumDpStory } from "./subset-sum-dp";
+import { uniquePathsStory } from "./unique-paths";
+import { longestSubarraySumAtMostStory } from "./longest-subarray-sum-at-most";
+import { smallestSubarraySumStory } from "./smallest-subarray-sum";
+import { generateParenthesesCountStory } from "./generate-parentheses-count";
+import { nQueensCountStory } from "./n-queens-count";
 import { houseRobberStory } from "./house-robber";
 import { minCostClimbingStairsStory } from "./min-cost-climbing-stairs";
 import { coinChangeMinCoinsStory } from "./coin-change-min-coins";
@@ -111,7 +135,7 @@ import { missingNumberStory } from "./missing-number";
 import type { ChainStory, GraphStory, GridStory, PileStory, Story, TreeStory, TrieStory } from "./types";
 
 /** Stories by algorithm id. Add an entry here (plus its file and a test case) to tell another algorithm as a story. */
-export const STORIES: readonly Story[] = [findDuplicateFloydStory, twoSumSortedStory, isPalindromeStringStory, binarySearchStory, dutchNationalFlagStory, containerWithMostWaterStory, reverseInPlaceStory, linearSearchStory, bubbleSortStory, selectionSortStory, insertionSortStory, moveZeroesStory, removeDuplicatesSortedStory, twoSumHashStory, kadaneStory, heapSortStory, longestSubstringNoRepeatStory, longestRepeatingReplacementStory, countPalindromicStory, longestPalindromicStory, firstUniqueCharacterStory, stringCompressionStory, fenwickStory, countFrequenciesStory, firstRepeatingStory, hashInsertStory, hashSearchStory, circularQueueStory, firstOccurrenceStory, lowerBoundStory, upperBoundStory, jumpSearchStory, findPeakStory, searchRotatedStory, findMaximumStory, countingSortStory, mergeSortStory, quickSortStory, shellSortStory, insertAtIndexStory, deleteAtIndexStory, prefixSumStory, missingNumberStory, climbingStairsStory, fibonacciDpStory, houseRobberStory, minCostClimbingStairsStory, coinChangeMinCoinsStory, coinChangeWaysStory, bestTimeToBuySellStockStory, jumpGameStory, maxSumSubarrayKStory, longestOnesKFlipsStory, majorityElementBoyerMooreStory, singleNumberXorStory];
+export const STORIES: readonly Story[] = [findDuplicateFloydStory, twoSumSortedStory, isPalindromeStringStory, binarySearchStory, dutchNationalFlagStory, containerWithMostWaterStory, reverseInPlaceStory, linearSearchStory, bubbleSortStory, selectionSortStory, insertionSortStory, moveZeroesStory, removeDuplicatesSortedStory, twoSumHashStory, kadaneStory, heapSortStory, longestSubstringNoRepeatStory, longestRepeatingReplacementStory, countPalindromicStory, longestPalindromicStory, firstUniqueCharacterStory, stringCompressionStory, fenwickStory, countFrequenciesStory, firstRepeatingStory, hashInsertStory, hashSearchStory, circularQueueStory, firstOccurrenceStory, lowerBoundStory, upperBoundStory, jumpSearchStory, findPeakStory, searchRotatedStory, findMaximumStory, countingSortStory, mergeSortStory, quickSortStory, shellSortStory, insertAtIndexStory, deleteAtIndexStory, prefixSumStory, missingNumberStory, climbingStairsStory, fibonacciDpStory, houseRobberStory, minCostClimbingStairsStory, coinChangeMinCoinsStory, coinChangeWaysStory, bestTimeToBuySellStockStory, jumpGameStory, maxSumSubarrayKStory, longestOnesKFlipsStory, majorityElementBoyerMooreStory, singleNumberXorStory, countSetBitsKernighanStory, powerOfTwoCheckStory, gcdEuclidStory, primeFactorizationStory, sieveStory, rotateArrayStory, trappingRainWaterStory, mergeIntervalsStory, activitySelectionStory, nextPermutationStory, minJumpsToEndStory, threeSumCountStory, decodeWaysStory, houseRobberCircularStory, knapsack01Story, lisStory, maxProductSubarrayStory, subsetSumCountStory, subsetSumDpStory, uniquePathsStory, longestSubarraySumAtMostStory, smallestSubarraySumStory, generateParenthesesCountStory, nQueensCountStory];
 /** Stories told over a chain of nodes (linked lists). */
 /** Stories told over a binary tree. */
 export const TREE_STORIES: readonly TreeStory[] = [binaryTreeInorderStory, binaryTreePreorderStory, binaryTreePostorderStory, bstSearchStory, bstInsertStory, treeHeightStory, minHeapBuildInsertStory, heapifyBottomUpStory, kthLargestStory, levelOrderStory, countLeavesStory, bstFindMinMaxStory, avlInsertStory, segmentTreeStory];

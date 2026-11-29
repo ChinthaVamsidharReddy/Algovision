@@ -5,6 +5,7 @@ import {
   CapsuleGeometry,
   CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Group,
@@ -21,6 +22,7 @@ import {
   Fog,
   SRGBColorSpace,
   WebGLRenderer,
+  Vector3,
   type Object3D,
 } from "three";
 import type { Actor3D, Prop3D, Scene3D } from "@/lib/scene3d/types";
@@ -74,6 +76,8 @@ function mascot(emoji: string, name: string): CanvasTexture {
   return t;
 }
 
+const isObject = (k: Actor3D["kind"]) => k === "plate" || k === "crate" || k === "sprite" || k === "orb" || k === "tile" || k === "house" || k === "item";
+
 interface Figure {
   group: Group;
   legL: Group;
@@ -86,6 +90,12 @@ interface Figure {
   labelText: string;
   labelY: number;
   labelK: number;
+  sc: Group | null;
+  csize: number;
+  tsize: number;
+  bulb: Mesh | null;
+  lit: boolean;
+  item: string;
   phase: number;
   yaw: number;
   target: { x: number; z: number };
@@ -162,6 +172,21 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     counter: new BoxGeometry(0.7, 1.0, 2.1),
     top: new BoxGeometry(0.95, 0.08, 2.3),
     post: new CylinderGeometry(0.04, 0.04, 1.3, 8),
+    coin: new CylinderGeometry(0.34, 0.34, 1, 24),
+    coinTop: new CylinderGeometry(0.28, 0.28, 0.02, 24),
+    jarLiquid: new CylinderGeometry(0.3, 0.3, 1, 20),
+    jarGlass: new CylinderGeometry(0.36, 0.36, 1.6, 20, 1, true),
+    lampBase: new CylinderGeometry(0.2, 0.28, 0.6, 16),
+    bulb: new SphereGeometry(0.3, 20, 16),
+    carBody: new BoxGeometry(0.9, 0.3, 0.52),
+    carCab: new BoxGeometry(0.5, 0.26, 0.44),
+    wheel: new CylinderGeometry(0.13, 0.13, 0.08, 14),
+    orb: new SphereGeometry(0.4, 28, 20),
+    tile: new BoxGeometry(0.94, 0.16, 0.94),
+    house: new BoxGeometry(0.8, 0.6, 0.8),
+    roof: new ConeGeometry(0.66, 0.4, 4),
+    arrow: new ConeGeometry(0.16, 0.34, 10),
+    unit: new BoxGeometry(1, 1, 1),
     link: new BoxGeometry(0.5, 0.09, 0.09),
     eye: new SphereGeometry(0.035, 8, 8),
     smile: new BoxGeometry(0.1, 0.025, 0.02),
@@ -189,7 +214,96 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
   let disposed = false;
   let target: Scene3D | null = null;
   let instantNext = false;
-  let aim = { x: 0, dist: 11, cy: 1.0 };
+  let aim = { x: 0, dist: 11, cy: 1.0, tilt: 0 };
+
+  const glass = new MeshStandardMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.3, roughness: 0.1 });
+  const water = new MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, roughness: 0.2 });
+  const bulbOn = new MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: 1.1, roughness: 0.3 });
+  const bulbOff = new MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, transparent: true, opacity: 0.85 });
+  const shown = (m: Mesh) => {
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+
+  /** Builds an everyday object. Height-based ones are unit-tall meshes inside `sc`, which is stretched to the wanted height. */
+  function buildItem(a: Actor3D): { node: Group; sc: Group; bulb: Mesh | null } {
+    const node = new Group();
+    const sc = new Group();
+    let bulb: Mesh | null = null;
+    const kind = a.item ?? "book";
+    if (kind === "book") {
+      const cover = shown(new Mesh(geo.unit, mat(a.color, 0.55)));
+      cover.scale.set(0.5, 1, 0.72);
+      cover.position.y = 0.5;
+      sc.add(cover);
+      const pages = new Mesh(geo.unit, mat(0xfef3c7, 0.8));
+      pages.scale.set(0.42, 0.94, 0.04);
+      pages.position.set(0, 0.5, 0.37);
+      sc.add(pages);
+      const band = new Mesh(geo.unit, mat(0xfacc15, 0.4));
+      band.scale.set(0.52, 0.06, 0.74);
+      band.position.y = 0.78;
+      sc.add(band);
+    } else if (kind === "crate") {
+      const box = shown(new Mesh(geo.unit, mat(a.color, 0.7)));
+      box.scale.set(0.8, 1, 0.8);
+      box.position.y = 0.5;
+      sc.add(box);
+      for (const ry of [0.2, 0.8]) {
+        const plank = new Mesh(geo.unit, mat(0x78350f, 0.8));
+        plank.scale.set(0.84, 0.12, 0.84);
+        plank.position.y = ry;
+        sc.add(plank);
+      }
+    } else if (kind === "building") {
+      const tower = shown(new Mesh(geo.unit, mat(a.color, 0.6)));
+      tower.scale.set(0.8, 1, 0.8);
+      tower.position.y = 0.5;
+      sc.add(tower);
+    } else if (kind === "water") {
+      const w = new Mesh(geo.unit, water);
+      w.scale.set(0.92, 1, 0.92);
+      w.position.y = 0.5;
+      sc.add(w);
+    } else if (kind === "coin") {
+      const c = shown(new Mesh(geo.coin, mat(0xfacc15, 0.3)));
+      c.position.y = 0.5;
+      sc.add(c);
+      const edge = new Mesh(geo.coinTop, mat(a.color, 0.4));
+      edge.position.y = 1.0;
+      sc.add(edge);
+    } else if (kind === "jar") {
+      const liquid = new Mesh(geo.jarLiquid, mat(a.color, 0.3));
+      liquid.position.y = 0.5;
+      sc.add(liquid);
+      const g = new Mesh(geo.jarGlass, glass);
+      g.position.y = 0.8;
+      node.add(g);
+    } else if (kind === "lamp") {
+      const base = shown(new Mesh(geo.lampBase, mat(0x92400e, 0.6)));
+      base.position.y = 0.3;
+      node.add(base);
+      bulb = shown(new Mesh(geo.bulb, a.lit ? bulbOn : bulbOff));
+      bulb.position.y = 0.9;
+      node.add(bulb);
+    } else {
+      const body = shown(new Mesh(geo.carBody, mat(a.color, 0.4)));
+      body.position.y = 0.3;
+      node.add(body);
+      const cab = shown(new Mesh(geo.carCab, mat(0xe2e8f0, 0.3)));
+      cab.position.set(-0.05, 0.58, 0);
+      node.add(cab);
+      for (const [wx, wz] of [[-0.28, 0.27], [0.28, 0.27], [-0.28, -0.27], [0.28, -0.27]] as const) {
+        const wheel = new Mesh(geo.wheel, mat(0x1f2937, 0.8));
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(wx, 0.14, wz);
+        node.add(wheel);
+      }
+    }
+    node.add(sc);
+    return { node, sc, bulb };
+  }
 
   function makeObject(a: Actor3D): Figure {
     const group = new Group();
@@ -197,6 +311,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     group.add(body);
     const none = new Group();
     let labelY = 0.6;
+    let itemInfo: ReturnType<typeof buildItem> | null = null;
     if (a.kind === "plate") {
       const m = new Mesh(geo.plate, mat(a.color, 0.45));
       m.position.y = 0.15;
@@ -204,6 +319,36 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       m.receiveShadow = true;
       body.add(m);
       labelY = 0.13;
+    } else if (a.kind === "item") {
+      const built = buildItem(a);
+      body.add(built.node);
+      itemInfo = built;
+      labelY = (a.size ?? 1) + 0.3;
+    } else if (a.kind === "orb") {
+      const m = new Mesh(geo.orb, mat(a.color, 0.35));
+      m.position.y = 0.4;
+      m.castShadow = true;
+      body.add(m);
+      labelY = 0.4;
+    } else if (a.kind === "tile") {
+      const m = new Mesh(geo.tile, mat(a.color, 0.6));
+      m.position.y = 0.08;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      body.add(m);
+      labelY = 0.45;
+    } else if (a.kind === "house") {
+      const m = new Mesh(geo.house, mat(a.color, 0.6));
+      m.position.y = 0.3;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      body.add(m);
+      const roof = new Mesh(geo.roof, mat(0xb45309, 0.7));
+      roof.position.y = 0.8;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      body.add(roof);
+      labelY = 1.35;
     } else if (a.kind === "crate") {
       const m = new Mesh(geo.crate, mat(a.color, 0.55));
       m.position.y = 0.34;
@@ -222,11 +367,19 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     scene.add(group);
     const from = a.from ?? { x: a.x, z: a.z, y: a.y ?? 0 };
     group.position.set(from.x, from.y ?? a.y ?? 0, from.z);
-    return { group, legL: none, legR: none, armL: none, armR: none, body, ticket: new Mesh(), label: null, labelText: "", labelY, labelK: 0, phase: 0, yaw: 0, target: { x: a.x, z: a.z }, kind: a.kind, y: from.y ?? a.y ?? 0, ty: a.y ?? 0, face: 0, exiting: false, pose: "idle", listed: true };
+    const fig: Figure = { group, legL: none, legR: none, armL: none, armR: none, body, ticket: new Mesh(), label: null, labelText: "", labelY, labelK: 0, sc: null, csize: 0, tsize: 0, bulb: null, lit: false, item: "", phase: 0, yaw: 0, target: { x: a.x, z: a.z }, kind: a.kind, y: from.y ?? a.y ?? 0, ty: a.y ?? 0, face: 0, exiting: false, pose: "idle", listed: true };
+    if (itemInfo) {
+      fig.sc = itemInfo.sc;
+      fig.bulb = itemInfo.bulb;
+      fig.csize = fig.tsize = a.size ?? 1;
+      fig.item = a.item ?? "";
+      itemInfo.sc.scale.y = Math.max(0.02, fig.csize);
+    }
+    return fig;
   }
 
   function makeFigure(a: Actor3D): Figure {
-    if (a.kind === "plate" || a.kind === "crate" || a.kind === "sprite") return makeObject(a);
+    if (isObject(a.kind)) return makeObject(a);
     const group = new Group();
     const body = new Group();
     group.add(body);
@@ -284,7 +437,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     const from = a.from ?? { x: a.x, z: a.z };
     group.position.set(from.x, 0, from.z);
     group.scale.setScalar(a.size ?? 1);
-    return { group, legL, legR, armL, armR, body, ticket, label: null, labelText: "", labelY: 2.38, labelK: 0, kind: a.kind, y: 0, ty: 0, phase: 0, yaw: a.face ?? 0, target: { x: a.x, z: a.z }, face: a.face ?? 0, exiting: false, pose: "idle", listed: true };
+    return { group, legL, legR, armL, armR, body, ticket, label: null, labelText: "", labelY: 2.38, labelK: 0, sc: null, csize: 0, tsize: 0, bulb: null, lit: false, item: "", kind: a.kind, y: 0, ty: 0, phase: 0, yaw: a.face ?? 0, target: { x: a.x, z: a.z }, face: a.face ?? 0, exiting: false, pose: "idle", listed: true };
   }
 
   function setLabel(f: Figure, text: string | undefined) {
@@ -300,12 +453,12 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     if (!t) return;
     const tex = badge(t, "#ffffff", "#111827");
     textures.push(tex);
-    const onPlate = f.kind === "plate";
+    const onPlate = f.kind === "plate" || f.kind === "orb";
     const s = new Sprite(new SpriteMaterial({ map: tex, transparent: true, depthTest: onPlate }));
-    const k = onPlate ? 0.3 : f.kind === "crate" ? 0.5 : 0.62;
+    const k = f.kind === "plate" ? 0.3 : f.kind === "orb" ? 0.44 : f.kind === "crate" || f.kind === "tile" || f.kind === "house" || f.kind === "item" ? 0.5 : 0.62;
     f.labelK = k;
     s.scale.set(k / f.group.scale.x, k / f.group.scale.x, 1);
-    s.position.set(0, f.labelY, onPlate ? 0.62 : 0);
+    s.position.set(0, f.labelY, f.kind === "plate" ? 0.62 : f.kind === "orb" ? 0.42 : 0);
     s.renderOrder = 10;
     f.label = s;
     f.group.add(s);
@@ -333,6 +486,33 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
         sign.position.set(0.05, 2.15, 0.02);
         g.add(sign);
       }
+    } else if (p.kind === "beam" && p.to) {
+      const a = new Vector3(p.x, p.y ?? 0, p.z);
+      const b = new Vector3(p.to.x, p.to.y, p.to.z);
+      const len = a.distanceTo(b);
+      const t = p.thick ?? 0.09;
+      const bar = new Mesh(geo.unit, mat(p.color ?? 0x92400e, 0.8));
+      bar.scale.set(t, t, len);
+      bar.position.copy(b.clone().sub(a).multiplyScalar(0.5));
+      bar.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), b.clone().sub(a).normalize());
+      bar.castShadow = true;
+      bar.receiveShadow = true;
+      g.add(bar);
+      if (p.arrow) {
+        const tip = new Mesh(geo.arrow, mat(p.color ?? 0x334155, 0.6));
+        const dir = b.clone().sub(a).normalize();
+        tip.position.copy(dir.clone().multiplyScalar(Math.max(0, len - 0.55)).add(new Vector3(0, t, 0)));
+        tip.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), dir);
+        g.add(tip);
+      }
+    } else if (p.kind === "text" && p.text) {
+      const tex = badge(p.text, "#fef3c7", "#111827", p.text.length > 3 ? 190 : 128, 96);
+      textures.push(tex);
+      const sp = new Sprite(new SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(p.text.length > 3 ? 1.1 : 0.72, p.text.length > 3 ? 0.55 : 0.54, 1);
+      sp.renderOrder = 11;
+      sp.position.y = p.y ?? 0.2;
+      g.add(sp);
     } else if (p.kind === "link") {
       const bar = new Mesh(geo.link, mat(0x334155, 0.5));
       bar.position.y = 0.36;
@@ -350,7 +530,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       spot.receiveShadow = true;
       g.add(spot);
     }
-    g.position.set(p.x, 0, p.z);
+    g.position.set(p.kind === "beam" ? p.x : p.x, p.kind === "beam" ? (p.y ?? 0) : 0, p.z);
     scene.add(g);
     return g;
   }
@@ -361,10 +541,17 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     const maxY = s.maxY ?? 2.7;
     const tall = maxY > 2.7;
     const dist = Math.max(6.2, span / (2 * Math.tan(fov / 2) * camera.aspect) + 0.8, tall ? (maxY + 0.5) / (2 * Math.tan(fov / 2)) + 0.6 : 0);
-    aim = { x: (s.minX + s.maxX) / 2, dist, cy: tall ? (maxY + 0.2) / 2 : 1.0 };
+    const tilt = s.tilt;
+    const distTilt = tilt ? Math.max(dist, ((s.depth ?? 4) * Math.sin(tilt) + 2.2) / (2 * Math.tan(fov / 2)) + 1.2) : dist;
+    aim = { x: (s.minX + s.maxX) / 2, dist: distTilt, cy: tall ? (maxY + 0.2) / 2 : 1.0, tilt: tilt ?? 0 };
   }
 
   function applyCamera() {
+    if (aim.tilt) {
+      camera.position.set(aim.x, aim.dist * Math.sin(aim.tilt), aim.dist * Math.cos(aim.tilt));
+      camera.lookAt(aim.x, 0.2, 0);
+      return;
+    }
     camera.position.set(aim.x, aim.cy + 1.4 + aim.dist * 0.2, aim.dist * 0.97);
     camera.lookAt(aim.x, aim.cy, 0);
   }
@@ -376,6 +563,15 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       const dz = f.target.z - f.group.position.z;
       const dist = Math.hypot(dx, dz);
       const walking = dist > 0.02;
+      if (f.sc) {
+        const ds = f.tsize - f.csize;
+        if (Math.abs(ds) > 0.003) {
+          f.csize += Math.sign(ds) * Math.min(Math.abs(ds), 5 * dt);
+          f.sc.scale.y = Math.max(0.02, f.csize);
+          if (f.label) f.label.position.y = f.item === "jar" ? 1.95 : f.csize + 0.3;
+          moving = true;
+        }
+      }
       const dyv = f.ty - f.y;
       let rising = false;
       if (Math.abs(dyv) > 0.005) {
@@ -384,7 +580,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
         rising = true;
         moving = true;
       }
-      if (f.kind === "plate" || f.kind === "crate" || f.kind === "sprite") {
+      if (isObject(f.kind)) {
         if (walking) {
           const adv = Math.min(dist, SPEED * 1.4 * dt);
           f.group.position.x += (dx / dist) * adv;
@@ -454,6 +650,11 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
         continue;
       }
       f.y = f.ty;
+      if (f.sc) {
+        f.csize = f.tsize;
+        f.sc.scale.y = Math.max(0.02, f.csize);
+        if (f.label) f.label.position.y = f.item === "jar" ? 1.95 : f.csize + 0.3;
+      }
       f.group.position.set(f.target.x, f.ty, f.target.z);
       f.yaw = f.face;
       f.group.rotation.y = f.yaw;
@@ -479,7 +680,13 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
         f.exiting = a.exit === true;
         f.target = { x: a.x, z: a.z };
         f.ty = a.y ?? 0;
-        if (a.size && f.kind !== "plate") f.group.scale.setScalar(a.size);
+        if (f.kind === "item") {
+          f.tsize = a.size ?? 1;
+          f.labelY = f.item === "jar" ? 1.95 : f.tsize + 0.3;
+          if (f.label) f.label.position.y = f.labelY;
+          if (f.bulb) f.bulb.material = a.lit ? bulbOn : bulbOff;
+        }
+        if (a.size && f.kind !== "plate" && isObject(f.kind) === false) f.group.scale.setScalar(a.size);
         f.face = a.face ?? f.face;
         f.pose = a.pose ?? "idle";
         f.ticket.visible = a.holds === "ticket";

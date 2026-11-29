@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import { GRID_CELL, layoutGrid } from "@/lib/grid-layout";
 import type { GridStory, GridTrace } from "@/lib/stories/types";
+import { describeGrid } from "@/lib/scene3d/map-scenes";
 import { StoryShell, TONE } from "./story-panel";
+import { SCENE_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
 /**
  * The story of a table or map. Cells sit exactly where the normal grid view puts them (same headers, same order); each is coloured by
@@ -13,6 +15,10 @@ import { StoryShell, TONE } from "./story-panel";
 export function GridPanel({ story, step, trace }: { story: GridStory; step: ExecutionStep<"grid">; trace: GridTrace }) {
   const frame = useMemo(() => story.frame(step, trace), [story, step, trace]);
   const finished = step.index === trace.steps.length - 1;
+  const webgl = useWebgl();
+  const [view, setView] = useView();
+  const desc3d = useMemo(() => (webgl === true && view === "3d" ? describeGrid(story, step, trace) : null), [story, step, trace, webgl, view]);
+  const toolbar = webgl === true && <ViewToggle real={desc3d !== null} onChange={setView} />;
   const layout = useMemo(() => layoutGrid(step.state, []), [step.state]);
   const width = Math.max(layout.width, 140);
   const at = new Map(layout.cells.map((c) => [String(c.index), c]));
@@ -73,5 +79,6 @@ export function GridPanel({ story, step, trace }: { story: GridStory; step: Exec
       })}
     </svg>
   );
-  return <StoryShell meta={story} content={frame} finished={finished} scene={{ width, height: layout.height, children: scene }} />;
+  if (desc3d) return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar} scene={{ width: SCENE_W, height: SCENE_H, children: <SceneCanvas scene={desc3d} width={SCENE_W} height={SCENE_H} /> }} />;
+  return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar || undefined} scene={{ width, height: layout.height, children: scene }} />;
 }

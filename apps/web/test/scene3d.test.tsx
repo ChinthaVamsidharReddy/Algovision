@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(""), usePathname: () => "/algorithms/x" }));
 
 import { resolveLimits, runAlgorithm } from "@algovision/algorithms";
+import type { Scene3D } from "../src/lib/scene3d/types";
 import type { PileTrace } from "../src/lib/stories/types";
 import { describeQueue, queueCast, SPACING } from "../src/lib/scene3d/queue-scene";
 import { queueEnqueueDequeueStory } from "../src/lib/stories/queue-enqueue-dequeue";
@@ -101,7 +102,7 @@ describe("the generic 3D scenes (every row story and every stack or queue story)
           const where = `${story.id} / ${v.name} / step ${s.index}`;
           const ids = d.actors.map((a) => a.id);
           expect(new Set(ids).size, where).toBe(ids.length);
-          expect(d.actors.filter((a) => a.kind === "person").length, where).toBe(story.frame(s, t).cells.length);
+          expect(d.actors.filter((a) => (a.kind === "person" || a.kind === "item") && a.item !== "water").length, where).toBe(story.frame(s, t).cells.length);
           for (const a of d.actors) {
             expect(Number.isFinite(a.x) && Number.isFinite(a.z), where).toBe(true);
             expect(`${a.label ?? ""}${a.name ?? ""}`, where).not.toMatch(/undefined|NaN|null/);
@@ -159,6 +160,39 @@ describe("the generic 3D scenes (every row story and every stack or queue story)
           expect(new Set(ids).size, where).toBe(ids.length);
           expect(d.actors.filter((a) => a.kind === "crate").length, where).toBe(s.state.nodes.length);
           for (const a of d.actors) expect(Number.isFinite(a.x) && Number.isFinite(a.z), where).toBe(true);
+        }
+      }
+    }
+  });
+  it("describes every step of every tree, graph, grid and trie story: one figure per node, unique ids, finite places", async () => {
+    const stories = await import("../src/lib/stories");
+    const maps = await import("../src/lib/scene3d/map-scenes");
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const groups = [
+      { list: stories.TREE_STORIES, build: maps.describeTree, kind: "orb", count: (s: { state: { nodes: unknown[] } }) => s.state.nodes.length },
+      { list: stories.TRIE_STORIES, build: maps.describeTrie, kind: "orb", count: (s: { state: { nodes: unknown[] } }) => s.state.nodes.length },
+      { list: stories.GRAPH_STORIES, build: maps.describeGraph, kind: "house", count: (s: { state: { nodes: unknown[] } }) => s.state.nodes.length },
+      { list: stories.GRID_STORIES, build: maps.describeGrid, kind: "tile", count: (s: { state: { cells: unknown[] } }) => s.state.cells.length },
+    ];
+    for (const g of groups) {
+      for (const story of g.list as readonly { id: string }[]) {
+        const vs = JSON.parse(readFileSync(resolve(process.cwd(), "../../packages/algorithms/content", story.id, "vectors.json"), "utf8")) as { name: string; input: unknown }[];
+        for (const v of vs.slice(0, 3)) {
+          const r = runAlgorithm(story.id, v.input, resolveLimits("standard"));
+          if (!r.ok) throw new Error(story.id);
+          const t = r.trace as unknown as { steps: { index: number; state: never }[] };
+          for (const s of t.steps) {
+            const d = (g.build as unknown as (a: unknown, b: unknown, c: unknown) => Scene3D)(story, s, t);
+            const where = `${story.id} / ${v.name} / step ${s.index}`;
+            const ids = d.actors.map((a) => a.id);
+            expect(new Set(ids).size, where).toBe(ids.length);
+            expect(d.actors.filter((a) => a.kind === g.kind).length, where).toBe(g.count(s as never));
+            for (const a of d.actors) expect(Number.isFinite(a.x) && Number.isFinite(a.z) && Number.isFinite(a.y ?? 0), where).toBe(true);
+            const pids = d.props.map((p) => p.id);
+            expect(new Set(pids).size, where).toBe(pids.length);
+            expect(d.minX, where).toBeLessThan(d.maxX);
+          }
         }
       }
     }

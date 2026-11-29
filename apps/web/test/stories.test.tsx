@@ -375,9 +375,13 @@ describe("the workspace", () => {
     expect(screen.getByTestId("story")).toBeInTheDocument();
     expect(screen.getByTestId("state-text")).toBeInTheDocument();
   });
-  it("shows no story panel for algorithms without one", () => {
-    render(<Workspace algorithmId="gcd-euclid" />);
-    expect(screen.queryByTestId("story")).toBeNull();
+  it("has a story for every algorithm in the catalogue", async () => {
+    const { readdirSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const lib = await import("../src/lib/stories");
+    const have = new Set<string>([...lib.STORIES, ...lib.CHAIN_STORIES, ...lib.TREE_STORIES, ...lib.GRAPH_STORIES, ...lib.GRID_STORIES, ...lib.PILE_STORIES, ...lib.TRIE_STORIES].map((x) => x.id));
+    const all = readdirSync(resolve(process.cwd(), "../../packages/algorithms/content"));
+    expect(all.filter((id) => !have.has(id))).toEqual([]);
   });
 });
 
@@ -1337,6 +1341,38 @@ describe("greedy and window stories", () => {
   });
   it("are mounted by the workspace", () => {
     for (const id of ids) {
+      const { unmount } = render(<Workspace algorithmId={id} />);
+      expect(screen.getByTestId("story"), id).toBeInTheDocument();
+      unmount();
+    }
+  });
+});
+
+// ---------- batch 19: the last 24 algorithms ----------
+describe("the last stories, with everyday objects", () => {
+  const numeric = ["gcd-euclid", "trapping-rain-water", "activity-selection", "count-set-bits-kernighan", "decode-ways", "house-robber-circular", "knapsack-01-1d", "longest-increasing-subsequence", "max-product-subarray", "unique-paths", "n-queens-count", "generate-parentheses-count", "sieve-of-eratosthenes"];
+  it("close with the real answer on every test vector", () => {
+    for (const id of numeric) {
+      for (const v of vectors(id)) {
+        const f = lastRowFrame(id, v.input);
+        expect(f.banner?.text, `${id} ${v.name}`).toContain(String(v.expected));
+      }
+    }
+  });
+  it("the rain story shows the water each building holds", () => {
+    const t = traceOf("trapping-rain-water", { values: [3, 0, 2, 0, 4] }) as unknown as ArrayTrace;
+    const story = STORIES.find((s) => s.id === "trapping-rain-water")!;
+    const last = story.frame(t.steps[t.steps.length - 1]!, t);
+    expect(last.cells.map((c) => c.extra ?? 0).reduce((a, b) => a + b, 0)).toBe(7);
+  });
+  it("the stories that say no are honest", () => {
+    expect(lastRowFrame("min-jumps-to-end", { values: [3, 2, 1, 0, 4] }).banner?.kind).toBe("bad");
+    expect(lastRowFrame("subset-sum-dp", { values: [2, 4, 8], target: 5 }).banner?.kind).toBe("bad");
+    expect(lastRowFrame("power-of-two-check", { n: 12 }).banner?.kind).toBe("bad");
+    expect(lastRowFrame("power-of-two-check", { n: 64 }).banner?.kind).toBe("good");
+  });
+  it("every one is mounted by the workspace with its own story", () => {
+    for (const id of ["gcd-euclid", "trapping-rain-water", "n-queens-count", "unique-paths"]) {
       const { unmount } = render(<Workspace algorithmId={id} />);
       expect(screen.getByTestId("story"), id).toBeInTheDocument();
       unmount();

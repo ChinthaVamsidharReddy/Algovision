@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import { layoutTrie, T_PAD, TR } from "@/lib/trie-layout";
 import type { TrieStory, TrieTrace } from "@/lib/stories/types";
+import { describeTrie } from "@/lib/scene3d/map-scenes";
 import { StoryShell, TONE } from "./story-panel";
+import { SCENE_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
 const ACTOR_H = 52; // emoji + name
 const TOP = ACTOR_H + 12; // room above the root for a character
@@ -23,6 +25,10 @@ const STRIP_H = CELL + 10;
 export function TriePanel({ story, step, trace }: { story: TrieStory; step: ExecutionStep<"trie">; trace: TrieTrace }) {
   const frame = useMemo(() => story.frame(step, trace), [story, step, trace]);
   const finished = step.index === trace.steps.length - 1;
+  const webgl = useWebgl();
+  const [view, setView] = useView();
+  const desc3d = useMemo(() => (webgl === true && view === "3d" ? describeTrie(story, step, trace) : null), [story, step, trace, webgl, view]);
+  const toolbar = webgl === true && <ViewToggle real={desc3d !== null} onChange={setView} />;
   const layout = useMemo(() => layoutTrie(step.state), [step.state]);
   const strip = frame.strip;
   const stripW = strip ? strip.items.length * PITCH : 0;
@@ -122,5 +128,6 @@ export function TriePanel({ story, step, trace }: { story: TrieStory; step: Exec
       })}
     </>
   );
-  return <StoryShell meta={story} content={frame} finished={finished} scene={{ width, height, children: scene }} />;
+  if (desc3d) return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar} scene={{ width: SCENE_W, height: SCENE_H, children: <SceneCanvas scene={desc3d} width={SCENE_W} height={SCENE_H} /> }} />;
+  return <StoryShell meta={story} content={frame} finished={finished} toolbar={toolbar || undefined} scene={{ width, height, children: scene }} />;
 }

@@ -13,47 +13,69 @@ export const TONE_COLOR: Record<Tone, number> = { plain: 0x60a5fa, dim: 0x9ca3af
  * A cell that moves to another place (a swap) is the same person walking there.
  */
 export function describeRow(story: Story, step: ExecutionStep<"array">, trace: ArrayTrace): Scene3D {
+  const look = story.look ?? "person";
   const frames = trace.steps.filter((s) => s.index <= step.index).map((s) => story.frame(s, trace));
   const ids = trackIds(frames.map((f) => f.cells.map((c) => c.main)));
   const frame = frames[frames.length - 1]!;
   const mine = ids[ids.length - 1]!;
   const n = frame.cells.length;
   const widest = Math.max(1, ...trace.steps.map((s) => story.frame(s, trace).cells.length));
-  const gap = widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
+  const gap = look === "book" ? 0.85 : widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
   const sized = frame.cells.every((c) => c.bar !== undefined);
   // sorting stories line kids up by height: a kid's height follows the number when the story gives no bar of its own
   const first = trace.steps[0] ? story.frame(trace.steps[0], trace).cells.map((c) => Number(c.main)) : [];
   const top = Math.max(0, ...first.filter((v) => Number.isFinite(v)));
   const byValue = !sized && /sort/.test(story.id) && first.length > 0 && first.every((v) => Number.isFinite(v) && v >= 0) && top > 0;
   const actors: Actor3D[] = [];
-  frame.cells.forEach((c, i) => {
-    const size = sized ? 0.55 + 0.6 * Math.max(0, Math.min(1, c.bar!)) : byValue && Number.isFinite(Number(c.main)) ? 0.55 + 0.6 * Math.min(1, Number(c.main) / top) : 0.9;
-    actors.push({
-      id: `r${mine[i]}`,
-      kind: "person",
-      x: i * gap,
-      z: 0,
-      from: { x: i * gap, z: 2.6 },
-      face: 0,
-      size,
-      color: TONE_COLOR[c.tone],
-      label: c.main,
+  let tallest = look === "person" ? 2.4 : 1.3;
+  if (look === "person") {
+    frame.cells.forEach((c, i) => {
+      const size = sized ? 0.55 + 0.6 * Math.max(0, Math.min(1, c.bar!)) : byValue && Number.isFinite(Number(c.main)) ? 0.55 + 0.6 * Math.min(1, Number(c.main) / top) : 0.9;
+      actors.push({ id: `r${mine[i]}`, kind: "person", x: i * gap, z: 0, from: { x: i * gap, z: 2.6 }, face: 0, size, color: TONE_COLOR[c.tone], label: c.main });
     });
-  });
+  } else {
+    // everyday objects: height follows the biggest number the story ever shows, so nothing outgrows the picture
+    let peak = 0;
+    let low = 0;
+    for (const s2 of trace.steps) {
+      for (const c of story.frame(s2, trace).cells) {
+        const m = Number(c.main);
+        if (Number.isFinite(m)) {
+          peak = Math.max(peak, m + (c.extra ?? 0));
+          low = Math.min(low, m);
+        }
+      }
+    }
+    // with negative numbers the smallest one is the shortest object; otherwise zero is
+    const norm = (x: number) => (peak - low > 0 ? Math.max(0, Math.min(1, (x - low) / (peak - low))) : 0.5);
+    frame.cells.forEach((c, i) => {
+      const v = Number(c.main);
+      const num = Number.isFinite(v);
+      const h = look === "book" ? 0.5 + 1.3 * (num ? norm(v) : 0.4) : look === "building" ? 0.35 + 2.6 * (num ? norm(v) : 0) : look === "coin" ? 0.14 + 1.2 * (num ? norm(v) : 0) : look === "jar" ? 0.06 + 1.4 * (num ? norm(v) : 0) : look === "lamp" ? 1.1 : 0.8;
+      actors.push({ id: `r${mine[i]}`, kind: "item", item: look, x: i * gap, z: 0, from: { x: i * gap, z: 2.6 }, size: h, lit: num && v > 0 && c.tone !== "dim", color: TONE_COLOR[c.tone], label: c.main });
+      tallest = Math.max(tallest, h + 0.6);
+      if (look === "building" && c.extra && c.extra > 0) {
+        const wh = 2.6 * norm(c.extra + low);
+        actors.push({ id: `w${mine[i]}`, kind: "item", item: "water", x: i * gap, z: 0, y: h, from: { x: i * gap, z: 0, y: h }, size: wh, color: 0x38bdf8 });
+        tallest = Math.max(tallest, h + wh + 0.6);
+      }
+    });
+  }
   const props: Prop3D[] = [];
   for (let i = 0; i < Math.max(n, 1); i++) props.push({ id: `spot${i}`, kind: "spot", x: i * gap, z: 0 });
   const shared = new Map<number, number>();
   for (const a of frame.actors) shared.set(a.at, (shared.get(a.at) ?? 0) + 1);
   const seen = new Map<number, number>();
+  const hover = look === "person" ? Math.max(3.2, tallest + 0.5) : tallest + 0.5;
   for (const a of frame.actors) {
     const k = seen.get(a.at) ?? 0;
     seen.set(a.at, k + 1);
     const m = shared.get(a.at) ?? 1;
     const at = Math.max(0, Math.min(Math.max(n - 1, 0), a.at));
-    actors.push({ id: `m-${a.id}`, kind: "sprite", emoji: a.emoji, name: a.name, x: at * gap + (k - (m - 1) / 2) * 0.5, y: a.row === "bottom" ? 0.2 : 3.5, z: a.row === "bottom" ? 1.0 : 0.2, color: 0xffffff });
+    actors.push({ id: `m-${a.id}`, kind: "sprite", emoji: a.emoji, name: a.name, x: at * gap + (k - (m - 1) / 2) * 0.5, y: a.row === "bottom" ? 0.2 : look === "person" ? 3.5 : hover, z: a.row === "bottom" ? 1.0 : 0.2, color: 0xffffff });
   }
   const wide = Math.max(n, 1);
-  return { minX: -0.7, maxX: (wide - 1) * gap + 0.7, maxY: frame.actors.length ? 4.2 : 2.9, actors, props };
+  return { minX: -0.7, maxX: (wide - 1) * gap + 0.7, maxY: frame.actors.length ? (look === "person" ? 4.2 : hover + 0.9) : look === "person" ? 2.9 : tallest + 0.3, actors, props };
 }
 
 /** The stack of plates or a line of people for any stack or queue story, drawn from what its frame already shows. */

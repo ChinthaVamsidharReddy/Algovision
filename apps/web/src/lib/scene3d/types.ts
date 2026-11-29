@@ -2,7 +2,9 @@
  * A description of a real-world scene, produced by a story as a pure function of the trace.
  * The renderer (three.js, loaded only when needed) turns it into moving 3D figures, so a story can never disagree with the algorithm.
  */
-export type ActorKind = "person" | "clerk" | "plate" | "crate" | "sprite";
+export type ActorKind = "person" | "clerk" | "plate" | "crate" | "sprite" | "orb" | "tile" | "house" | "item";
+/** Everyday objects a row story can use instead of people: books on a shelf, cars in a row, buildings with rain water, lamps, coin stacks, jars. */
+export type ItemKind = "crate" | "book" | "car" | "building" | "lamp" | "coin" | "jar" | "water";
 
 export interface Actor3D {
   /** Stable across steps, so the same person is the same figure and walks between places. */
@@ -15,6 +17,10 @@ export interface Actor3D {
   y?: number;
   /** Body size of a person (1 is an adult; smaller is a shorter kid). */
   size?: number;
+  /** Which everyday object an "item" is. For books, buildings, coins and water, `size` is its height in world units; for a jar, the height of the liquid. */
+  item?: ItemKind;
+  /** A lamp that is switched on. */
+  lit?: boolean;
   /** A mascot (kind "sprite"): the picture and the name written under it. */
   emoji?: string;
   name?: string;
@@ -33,10 +39,20 @@ export interface Actor3D {
 
 export interface Prop3D {
   id: string;
-  kind: "counter" | "spot" | "rack" | "link";
+  kind: "counter" | "spot" | "rack" | "link" | "beam" | "text";
   x: number;
   z: number;
   sign?: string;
+  /** Height of a prop that floats (a beam end, a caption). */
+  y?: number;
+  /** A beam runs from (x, y, z) to this point: a branch, a road, a rope. */
+  to?: { x: number; y: number; z: number };
+  thick?: number;
+  color?: number;
+  /** A beam with an arrowhead near its far end (a one-way road). */
+  arrow?: boolean;
+  /** The words of a "text" prop. */
+  text?: string;
 }
 
 export interface Scene3D {
@@ -45,6 +61,10 @@ export interface Scene3D {
   maxX: number;
   /** How high the camera must see (default 2.7, enough for a person with a number above the head). */
   maxY?: number;
+  /** How far above the ground the camera looks down (radians). Left out, the camera looks across the scene; maps and tables use a steeper view. */
+  tilt?: number;
+  /** How far the scene reaches toward and away from the camera (for a view from above). */
+  depth?: number;
   actors: Actor3D[];
   props: Prop3D[];
 }

@@ -1,4 +1,4 @@
-import type { Scene3D } from "@/lib/scene3d/types";
+import type { ItemKind, Scene3D } from "@/lib/scene3d/types";
 import type { ExecutionStep } from "@algovision/trace-schema";
 
 /** The part of a trace a story needs: its steps. */
@@ -21,6 +21,8 @@ export interface StoryCell {
   /** Small text under it (an index, a sign, a label). */
   sub?: string;
   tone: Tone;
+  /** Water standing on this cell, in the same units as `main` (the rain between walls). Only the 3D buildings show it. */
+  extra?: number;
   /** 0 to 1: draws a small strip at the foot of the cell, as long as the value is tall (heights, sizes). */
   bar?: number;
 }
@@ -72,6 +74,8 @@ export interface StoryMeta {
 /** A story told over a row of cells (the array algorithms). */
 export interface Story extends StoryMeta {
   kind?: "array";
+  /** What the 3D scene shows for each cell: people by default, or an everyday object (books, buildings, lamps, coins, jars, cars). */
+  look?: ItemKind | "person";
   frame(step: ExecutionStep<"array">, trace: ArrayTrace): StoryFrame;
 }
 
