@@ -405,3 +405,20 @@ Six more row-based stories: best time to buy and sell stock (a shopper rememberi
 - Trees stand on a trunk; town roads are wider with a white centre lane stripe (`map-scenes.ts`).
 - Home page: "Story of the day" card (`components/home/story-of-the-day.tsx`): the date picks one of all stories, same pick all day, no backend, no trace change. Test added.
 - Checks: tsc, eslint clean; vitest 863/863; E2E scene3d, smoke 439/439, brand, learning, engagement, offline, story, practice pass (run separately).
+
+### Batch 26 — 3D performance and accessibility, animals and cart in 3D, stories-watched badges
+- Performance (`scene3d/low-end.ts`, `stage.ts`): weak devices (<=2 cores, <=2 GB memory or Save-Data) start in the light Classic view unless the learner chose otherwise, and 3D there runs without antialiasing/shadows at pixel ratio 1; any device lowers shadows and pixel ratio on its own if the median frame takes >42 ms; lost WebGL context is handled (prevent default, redraw on restore); low-power GPU preference. Rendering already paused off-screen and when nothing moves.
+- Accessibility: the canvas is `role="img"` with a label pointing to the text narration; reduced motion already snaps figures.
+- 3D mascots added: tortoise, hare, frog, cart, truck/tram, door, books (plus trophy, magnifier, flags, pin, bulb, key, tag, coin from batch 25).
+- Engagement (`lib/story-progress.ts`, `lib/engagement.ts`): a story counts when its last step is reached (kept in this browser); dashboard shows "Stories watched"; badges Story listener (1), Storyteller (10), Story fan (25), Story master (50); +5 XP per story. Derived, not a stored counter; optional input so older callers are unchanged.
+- Checks: tsc, eslint clean; vitest 866/866; E2E scene3d (new weak/strong device and aria checks), smoke 439/439, engagement (new story check), brand, learning, offline, story, practice pass.
+
+### Batch 27 — Stories page
+- New `/stories` page (static): all 135 stories as cards with title, hook, algorithm, topic and level; search by words, topic filter, "only stories I have not watched", a "N of 135 watched" progress bar and a ✓ Watched tick per story (from `lib/story-progress.ts`, this browser). Linked from the header, mobile menu, footer and the Home quick links.
+- Deployment is handled by the owner (every update goes to production by hand); the live site was checked and matches the deployed build.
+- Checks: tsc, eslint clean; vitest 867/867; E2E stories-page (new, desktop and phone), smoke 439/439, brand, offline, learning, engagement pass.
+
+### Batch 28 — Guided story journey
+- `/stories` now opens on a "Guided journey" tab (the "All stories" tab keeps search and filters). Chapters follow a teaching order (arrays, searching, sorting, pointers, windows, strings, recursion, linked lists, stacks/queues, hashing, trees, heaps, greedy, backtracking, graphs, DP, number theory, bits); inside a chapter the easiest stories come first. A "Your next story" card (Start/Continue the journey) points at the first unwatched story; each chapter shows "N of M" with a tick when complete and opens on the current chapter; everything done shows a congratulation.
+- Pure functions `buildJourney` and `nextStory` (unit-tested); progress comes from the existing local watched list, so no API or trace change.
+- Checks: tsc, eslint clean; vitest 869/869; E2E stories-page (journey checks, desktop and phone), smoke 439/439, offline, brand pass.

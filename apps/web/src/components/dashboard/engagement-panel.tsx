@@ -6,17 +6,18 @@ import { localDay, readDays } from "@/lib/activity-log";
 import { computeEngagement, type PathSteps } from "@/lib/engagement";
 import type { CategoryIds } from "@/lib/progress";
 import { solvedMarks } from "@/lib/practice/storage";
+import { readWatched } from "@/lib/story-progress";
 import { useLearning } from "../learning/learning-provider";
 
 /** Level, streak, badges and certificates, all derived from progress (see lib/engagement.ts). */
 export function EngagementPanel({ groups, paths }: { groups: readonly CategoryIds[]; paths: readonly PathSteps[] }) {
   const learning = useLearning();
-  const [local, setLocal] = useState<{ days: string[]; solved: { id: string; date: string | null }[]; today: string } | null>(null);
+  const [local, setLocal] = useState<{ days: string[]; solved: { id: string; date: string | null }[]; today: string; watched: string[] } | null>(null);
   const allIds = useMemo(() => groups.flatMap((g) => g.ids), [groups]);
-  useEffect(() => setLocal({ days: readDays(), solved: solvedMarks(allIds), today: localDay(new Date()) }), [allIds]);
+  useEffect(() => setLocal({ days: readDays(), solved: solvedMarks(allIds), today: localDay(new Date()), watched: readWatched() }), [allIds]);
 
   const e = useMemo(
-    () => computeEngagement({ progress: [...learning.progress.values()], solved: local?.solved ?? [], activityDays: local?.days ?? [], groups, paths, today: local?.today ?? localDay(new Date()) }),
+    () => computeEngagement({ progress: [...learning.progress.values()], solved: local?.solved ?? [], activityDays: local?.days ?? [], storiesWatched: local?.watched ?? [], groups, paths, today: local?.today ?? localDay(new Date()) }),
     [learning.progress, local, groups, paths],
   );
   const earned = e.badges.filter((b) => b.earned);
@@ -42,7 +43,7 @@ export function EngagementPanel({ groups, paths }: { groups: readonly CategoryId
             {e.xp} XP in total &middot; {e.level.into} of {e.level.need} to level {e.level.level + 1}
           </p>
           <p className="text-xs text-muted">
-            XP: 5 for opening an algorithm, 20 for completing it, 30 for solving its practice problem, 100 for finishing a path.
+            XP: 5 for opening an algorithm, 20 for completing it, 30 for solving its practice problem, 100 for finishing a path, 5 for watching a story to the end.
           </p>
         </div>
         <div className="space-y-2 rounded-xl border border-border bg-surface p-5">
@@ -51,6 +52,7 @@ export function EngagementPanel({ groups, paths }: { groups: readonly CategoryId
             {e.streak.current} {e.streak.current === 1 ? "day" : "days"}
           </p>
           <p className="text-sm text-muted">Longest streak: {e.streak.longest} {e.streak.longest === 1 ? "day" : "days"}</p>
+          <p className="text-sm text-muted" data-testid="stories-watched">Stories watched: {e.storiesWatched}</p>
           <p className="text-sm text-muted">
             {e.streak.activeToday ? "You have learned today. Come back tomorrow to keep it going." : e.streak.current > 0 ? "Learn something today to keep your streak alive." : "Open an algorithm today to start a streak."}
           </p>

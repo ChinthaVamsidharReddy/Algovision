@@ -8,7 +8,7 @@ import { localDay } from "./activity-log";
  * lost, and it stays right if progress is re-synced. This module is pure: `today` is passed in.
  */
 
-export const XP = { started: 5, completed: 20, solved: 30, path: 100 } as const;
+export const XP = { started: 5, completed: 20, solved: 30, path: 100, story: 5 } as const;
 
 export interface PathSteps {
   readonly id: string;
@@ -29,6 +29,8 @@ export interface EngagementInput {
   readonly paths: readonly PathSteps[];
   /** The learner's local today, YYYY-MM-DD. */
   readonly today: string;
+  /** Ids of the stories watched to the end (kept in this browser). Optional, so older callers are unchanged. */
+  readonly storiesWatched?: readonly string[];
 }
 
 export interface Level {
@@ -59,6 +61,7 @@ export interface Engagement {
   readonly started: number;
   readonly completed: number;
   readonly solved: number;
+  readonly storiesWatched: number;
   readonly completedPaths: readonly string[];
   /** The newest completion day (YYYY-MM-DD) per finished path, for certificates. */
   readonly pathFinishedOn: ReadonlyMap<string, string>;
@@ -111,6 +114,7 @@ export function computeEngagement(input: EngagementInput): Engagement {
   const completedIds = new Set(mine.filter((p) => p.status === "COMPLETED").map((p) => p.algorithmSlug));
   const solvedIds = new Set(input.solved.filter((s) => known.has(s.id)).map((s) => s.id));
   const started = mine.length;
+  const watched = new Set(input.storiesWatched ?? []).size;
 
   const completedPaths: string[] = [];
   const pathFinishedOn = new Map<string, string>();
@@ -123,7 +127,7 @@ export function computeEngagement(input: EngagementInput): Engagement {
     }
   }
 
-  const xp = started * XP.started + completedIds.size * XP.completed + solvedIds.size * XP.solved + completedPaths.length * XP.path;
+  const xp = started * XP.started + completedIds.size * XP.completed + solvedIds.size * XP.solved + completedPaths.length * XP.path + watched * XP.story;
 
   const days = new Set<string>(input.activityDays);
   for (const p of mine) for (const stamp of [p.firstViewedAt, p.lastViewedAt, p.completedAt]) { const d = dayOfStamp(stamp); if (d) days.add(d); }
@@ -137,6 +141,10 @@ export function computeEngagement(input: EngagementInput): Engagement {
     badge("steady", "Steady learner", "Complete 10 algorithms.", completedIds.size, 10),
     badge("dedicated", "Dedicated", "Complete 25 algorithms.", completedIds.size, 25),
     badge("scholar", "Scholar", "Complete 50 algorithms.", completedIds.size, 50),
+    badge("story-listener", "Story listener", "Watch your first story to the end.", watched, 1),
+    badge("storyteller", "Storyteller", "Watch 10 stories to the end.", watched, 10),
+    badge("story-fan", "Story fan", "Watch 25 stories to the end.", watched, 25),
+    badge("story-master", "Story master", "Watch 50 stories to the end.", watched, 50),
     badge("first-solve", "First solve", "Pass every test of a practice problem.", solvedIds.size, 1),
     badge("problem-solver", "Problem solver", "Solve 10 practice problems.", solvedIds.size, 10),
     badge("streak-3", "Three-day streak", "Learn on 3 days in a row.", streak.longest, 3),
@@ -147,5 +155,5 @@ export function computeEngagement(input: EngagementInput): Engagement {
     ...input.groups.filter((g) => g.ids.length > 0).map((g) => badge(`master-${g.id}`, `Master of ${g.name}`, `Complete all ${g.ids.length} algorithms in ${g.name}.`, g.ids.filter((i) => completedIds.has(i)).length, g.ids.length)),
   ];
 
-  return { xp, level: levelFor(xp), streak, badges, started, completed: completedIds.size, solved: solvedIds.size, completedPaths, pathFinishedOn };
+  return { xp, level: levelFor(xp), streak, badges, started, completed: completedIds.size, solved: solvedIds.size, storiesWatched: watched, completedPaths, pathFinishedOn };
 }

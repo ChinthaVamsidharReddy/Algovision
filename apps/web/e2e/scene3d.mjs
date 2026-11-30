@@ -17,6 +17,7 @@ const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=sw
 
 for (const [device, viewport] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 800 }]]) {
   const ctx = await browser.newContext({ viewport });
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("av-story-view") === null) localStorage.setItem("av-story-view", "3d"); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -105,6 +106,7 @@ for (const [device, viewport] of [["desktop", { width: 1280, height: 900 }], ["p
 // reduced motion: figures snap into place, the scene is still drawn
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript(() => { try { if (localStorage.getItem("av-story-view") === null) localStorage.setItem("av-story-view", "3d"); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   await page.goto(`${base}/algorithms/queue-enqueue-dequeue`, { waitUntil: "load" });
   await page.getByTestId("scene3d-canvas").waitFor({ timeout: 20000 });
@@ -114,6 +116,26 @@ for (const [device, viewport] of [["desktop", { width: 1280, height: 900 }], ["p
   await page.waitForTimeout(150);
   const b = await page.getByTestId("scene3d-canvas").screenshot();
   check("reduced motion: the picture updates at once", a.length > 6000 && !a.equals(b));
+  await ctx.close();
+}
+// weak devices start in the light Classic view; strong ones in 3D; the learner's own choice always wins
+for (const [cores, expect3d] of [[2, false], [8, true]]) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript((n) => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => n }), cores);
+  const page = await ctx.newPage();
+  await page.goto(`${base}/algorithms/queue-enqueue-dequeue`, { waitUntil: "load" });
+  await page.getByTestId("story").waitFor();
+  await page.waitForTimeout(1500);
+  const has3d = (await page.getByTestId("scene3d-canvas").count()) > 0;
+  check(`${cores}-core device starts in ${expect3d ? "3D" : "the Classic view"}`, has3d === expect3d);
+  if (!expect3d) {
+    await page.getByTestId("story-view-toggle").click();
+    await page.getByTestId("scene3d-canvas").waitFor({ timeout: 15000 });
+    check("a weak device can still switch to 3D", true);
+  } else {
+    const label = await page.getByTestId("scene3d-canvas").getAttribute("aria-label");
+    check("the 3D picture has a screen-reader label", /3D picture of the story/.test(label ?? "") && (await page.getByTestId("scene3d-canvas").getAttribute("role")) === "img");
+  }
   await ctx.close();
 }
 await browser.close();

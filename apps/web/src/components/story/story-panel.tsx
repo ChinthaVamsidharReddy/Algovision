@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ExecutionStep } from "@algovision/trace-schema";
 import type { Story, StoryFrame } from "@/lib/stories";
 import type { ArrayTrace, StoryMeta, Tone } from "@/lib/stories/types";
+import { markWatched } from "@/lib/story-progress";
 import { describeRow } from "@/lib/scene3d/generic-scenes";
 import { SCENE_H as SCENE3D_H, SCENE_W, SceneCanvas, useView, useWebgl, ViewToggle } from "./view3d";
 
@@ -45,6 +46,9 @@ export interface ShellContent {
  */
 export function StoryShell({ meta, content, finished, scene, toolbar }: { meta: StoryMeta; content: ShellContent; finished: boolean; scene: { width: number; height: number; children: ReactNode }; toolbar?: ReactNode }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (finished) markWatched(meta.id); // reaching the last step counts the story as watched (shown on the dashboard)
+  }, [finished, meta.id]);
   useEffect(() => {
     try {
       if (localStorage.getItem(KEY) === "hidden") setOpen(false);

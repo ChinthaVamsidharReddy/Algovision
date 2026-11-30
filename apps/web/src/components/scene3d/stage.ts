@@ -28,6 +28,7 @@ import {
   type Object3D,
 } from "three";
 import type { Actor3D, Prop3D, Scene3D } from "@/lib/scene3d/types";
+import { isLowEnd, slow } from "./low-end";
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
 /** Emoji that are people (a judge, a queen, a worker): these become small 3D helpers, everything else stays a badge. */
@@ -35,7 +36,7 @@ const isHuman = (e?: string) => {
   const cp = e?.codePointAt(0) ?? 0;
   return (cp >= 0x1f466 && cp <= 0x1f478) || (cp >= 0x1f9d1 && cp <= 0x1f9dd) || (cp >= 0x1f481 && cp <= 0x1f487) || cp === 0x1f575 || cp === 0x1f9b8 || cp === 0x1f9b9;
 };
-const isProp = (e?: string) => ["🏆", "🔍", "🔎", "🚩", "🏁", "📍", "💡", "🔑", "🏷", "🪙"].includes((e ?? "").replace(/\uFE0F/g, ""));
+const isProp = (e?: string) => ["🏆", "🔍", "🔎", "🚩", "🏁", "📍", "💡", "🔑", "🏷", "🪙", "🐢", "🐇", "🐸", "🛒", "🚚", "🚃", "🚪", "📚"].includes((e ?? "").replace(/\uFE0F/g, ""));
 const hashOf = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const SPEED = 2.6; // world units per second
 const TURN = 10; // how quickly a figure turns, per second
@@ -126,11 +127,26 @@ export interface Stage {
 
 /** A small stage: floor, light, a camera that frames the scene, and procedural figures that walk to wherever the description puts them. */
 export function createStage(canvas: HTMLCanvasElement, width: number, height: number): Stage {
-  const renderer = new WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const lowEnd = isLowEnd();
+  const renderer = new WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: "low-power" });
+  renderer.setPixelRatio(lowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(width, height, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lowEnd;
   renderer.shadowMap.type = PCFShadowMap;
+  let contextLost = false;
+  const onLost = (e: Event) => {
+    e.preventDefault(); // lets the browser give the context back
+    contextLost = true;
+  };
+  const onRestored = () => {
+    contextLost = false;
+    wake();
+    if (target) render();
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+  const frameTimes: number[] = [];
+  let lowered = lowEnd;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(32, width / height, 0.1, 100);
@@ -475,6 +491,52 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       add(geo.eye, 0x111827, -0.18, 0.6, 0.03, 1.6, 1.6, 1.6);
     } else if (e === "🪙") {
       add(geo.coin, 0xfacc15, 0, 0.6, 0, 1.2, 1.2, 1.2, 0.25).rotation.x = Math.PI / 2;
+    } else if (e === "🐢") {
+      add(geo.bulb, 0x16a34a, 0, 0.36, 0, 1.3, 0.75, 1.0, 0.6);
+      add(geo.bulb, 0x15803d, 0, 0.5, 0, 0.8, 0.35, 0.65, 0.6);
+      add(geo.bulb, 0x86a34a, 0.46, 0.34, 0, 0.5, 0.5, 0.5, 0.6);
+      add(geo.eye, 0x111827, 0.58, 0.42, 0.07, 1.2, 1.2, 1.2);
+      for (const [lx, lz] of [[0.2, 0.22], [-0.2, 0.22], [0.2, -0.22], [-0.2, -0.22]] as const) add(geo.unit, 0x86a34a, lx, 0.1, lz, 0.14, 0.2, 0.12, 0.6);
+    } else if (e === "🐇") {
+      add(geo.bulb, 0xf1f5f9, 0, 0.42, 0, 1.0, 0.85, 0.7, 0.8);
+      add(geo.bulb, 0xf1f5f9, 0.3, 0.66, 0, 0.6, 0.6, 0.55, 0.8);
+      add(geo.unit, 0xf1f5f9, 0.28, 1.0, 0.06, 0.07, 0.38, 0.05, 0.8);
+      add(geo.unit, 0xf1f5f9, 0.28, 1.0, -0.06, 0.07, 0.38, 0.05, 0.8);
+      add(geo.unit, 0xfbcfe8, 0.28, 1.0, 0.06, 0.04, 0.26, 0.06, 0.8);
+      add(geo.bulb, 0xffffff, -0.32, 0.42, 0, 0.35, 0.35, 0.35, 0.9);
+      add(geo.eye, 0x111827, 0.45, 0.72, 0.08, 1.3, 1.3, 1.3);
+    } else if (e === "🐸") {
+      add(geo.bulb, 0x22c55e, 0, 0.3, 0, 1.2, 0.8, 1.0, 0.5);
+      for (const ez of [-0.12, 0.12]) {
+        add(geo.bulb, 0x22c55e, 0.2, 0.62, ez, 0.4, 0.4, 0.4, 0.5);
+        add(geo.eye, 0x111827, 0.3, 0.66, ez, 1.6, 1.6, 1.6);
+      }
+      add(geo.unit, 0xdc2626, 0.34, 0.3, 0, 0.02, 0.03, 0.3, 0.5);
+      for (const lz of [-0.28, 0.28]) add(geo.unit, 0x16a34a, -0.1, 0.1, lz, 0.3, 0.16, 0.12, 0.5);
+    } else if (e === "🛒") {
+      add(geo.unit, 0x94a3b8, 0, 0.55, 0, 0.8, 0.45, 0.5, 0.35);
+      add(geo.unit, 0xe2e8f0, 0, 0.58, 0, 0.7, 0.4, 0.42, 0.6);
+      add(geo.unit, 0x64748b, -0.45, 0.8, 0, 0.05, 0.05, 0.5, 0.4);
+      for (const [wx, wz] of [[-0.28, 0.22], [0.28, 0.22], [-0.28, -0.22], [0.28, -0.22]] as const) {
+        const w = add(geo.wheel, 0x1f2937, wx, 0.15, wz, 0.9, 0.9, 0.9, 0.8);
+        w.rotation.x = Math.PI / 2;
+      }
+    } else if (e === "🚚" || e === "🚃") {
+      add(geo.unit, e === "🚚" ? 0xf8fafc : 0x2563eb, -0.12, 0.5, 0, 0.75, 0.55, 0.5, 0.5);
+      add(geo.unit, e === "🚚" ? 0xea580c : 0x1d4ed8, 0.4, 0.4, 0, 0.3, 0.38, 0.5, 0.5);
+      add(geo.unit, 0xbfdbfe, 0.55, 0.5, 0, 0.02, 0.18, 0.4, 0.2);
+      for (const [wx, wz] of [[-0.35, 0.26], [0.35, 0.26], [-0.35, -0.26], [0.35, -0.26]] as const) {
+        const w = add(geo.wheel, 0x1f2937, wx, 0.14, wz, 1.1, 1.1, 1.1, 0.8);
+        w.rotation.x = Math.PI / 2;
+      }
+    } else if (e === "🚪") {
+      add(geo.unit, 0x92400e, 0, 0.7, 0, 0.55, 1.4, 0.07, 0.7);
+      add(geo.unit, 0x78350f, 0, 0.7, 0.04, 0.4, 1.2, 0.03, 0.8);
+      add(geo.eye, 0xfacc15, 0.18, 0.7, 0.08, 2.2, 2.2, 2.2, 0.3);
+    } else if (e === "📚") {
+      add(geo.unit, 0xdc2626, 0, 0.1, 0, 0.8, 0.2, 0.55, 0.6);
+      add(geo.unit, 0x2563eb, 0.04, 0.3, 0, 0.7, 0.2, 0.5, 0.6);
+      add(geo.unit, 0x16a34a, -0.03, 0.5, 0, 0.75, 0.2, 0.52, 0.6);
     } else return null;
     return g;
   }
@@ -825,6 +887,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
   }
 
   function render() {
+    if (contextLost) return;
     applyCamera();
     renderer.render(scene, camera);
   }
@@ -833,6 +896,18 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     raf = 0;
     if (disposed) return;
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    if (last && !lowered) {
+      frameTimes.push(now - last);
+      if (frameTimes.length > 40) frameTimes.shift();
+      if (slow(frameTimes)) {
+        // a slow device: drop shadows and the extra pixels so the walking stays smooth
+        lowered = true;
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, height, false);
+        renderer.shadowMap.enabled = false;
+        for (const m of mats.values()) m.needsUpdate = true;
+      }
+    }
     last = now;
     const moving = step(dt);
     render();
@@ -935,6 +1010,8 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     },
     dispose() {
       disposed = true;
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       if (raf) cancelAnimationFrame(raf);
       for (const t of textures) t.dispose();
       for (const g of Object.values(geo)) g.dispose();

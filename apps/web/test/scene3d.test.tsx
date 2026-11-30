@@ -227,3 +227,51 @@ describe("story of the day", () => {
     expect(pickStory([], 5)).toBeNull();
   });
 });
+
+describe("low-end handling", () => {
+  it("lowers the quality only when frames really are slow, and needs enough samples to decide", async () => {
+    const { slow } = await import("../src/components/scene3d/low-end");
+    expect(slow(Array(10).fill(100))).toBe(false);
+    expect(slow(Array(30).fill(16))).toBe(false);
+    expect(slow(Array(30).fill(60))).toBe(true);
+    expect(slow([...Array(25).fill(16), ...Array(5).fill(200)])).toBe(false);
+  });
+});
+
+describe("stories page filter", () => {
+  it("filters by words, topic and watched state", async () => {
+    const { filterStories } = await import("../src/components/stories/stories-browser");
+    const card = (id: string, topic: string, title: string) => ({ id, title, emoji: "x", hook: `hook of ${title}`, algorithm: title, topic, level: "beginner" });
+    const cards = [card("a", "Sorting", "Bubble sort"), card("b", "Sorting", "Merge sort"), card("c", "Graphs", "Dijkstra")];
+    expect(filterStories(cards, "", "all", false, new Set()).length).toBe(3);
+    expect(filterStories(cards, "sort bubble", "all", false, new Set()).map((c) => c.id)).toEqual(["a"]);
+    expect(filterStories(cards, "", "Graphs", false, new Set()).map((c) => c.id)).toEqual(["c"]);
+    expect(filterStories(cards, "", "all", true, new Set(["a", "c"])).map((c) => c.id)).toEqual(["b"]);
+    expect(filterStories(cards, "zzz", "all", false, new Set())).toEqual([]);
+  });
+});
+
+describe("story journey", () => {
+  it("orders chapters gentlest first, easiest story first inside a chapter, and continues with the first unwatched story", async () => {
+    const { buildJourney, nextStory } = await import("../src/components/stories/stories-browser");
+    const c = (id: string, topic: string, level: string, algorithm = id) => ({ id, title: id, emoji: "x", hook: "h", algorithm, topic, level });
+    const cards = [c("g2", "Graphs", "advanced"), c("g1", "Graphs", "intermediate"), c("a2", "Arrays", "beginner", "b"), c("a1", "Arrays", "beginner", "a")];
+    const ch = buildJourney(cards);
+    expect(ch.map((x) => x.topic)).toEqual(["Arrays", "Graphs"]);
+    expect(ch[0]!.cards.map((x) => x.id)).toEqual(["a1", "a2"]);
+    expect(ch[1]!.cards.map((x) => x.id)).toEqual(["g1", "g2"]);
+    expect(nextStory(ch, new Set())?.story.id).toBe("a1");
+    expect(nextStory(ch, new Set(["a1", "g1"]))).toEqual({ story: expect.objectContaining({ id: "a2" }), chapter: 1 });
+    expect(nextStory(ch, new Set(["a1", "a2"]))?.chapter).toBe(2);
+    expect(nextStory(ch, new Set(["a1", "a2", "g1", "g2"]))).toBeNull();
+  });
+});
+
+describe("story journey order", () => {
+  it("teaches lines and searching before graphs, and puts unlisted topics last", async () => {
+    const { buildJourney } = await import("../src/components/stories/stories-browser");
+    const c = (topic: string) => ({ id: topic, title: topic, emoji: "x", hook: "h", algorithm: topic, topic, level: "beginner" });
+    const order = buildJourney(["Graph Algorithms", "Mystery Topic", "Searching Basics", "Array Basics"].map(c)).map((x) => x.topic);
+    expect(order).toEqual(["Array Basics", "Searching Basics", "Graph Algorithms", "Mystery Topic"]);
+  });
+});

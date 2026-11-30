@@ -17,6 +17,7 @@ const columns: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: "Practice",
     links: [
+      { href: "/stories", label: "Everyday stories" },
       { href: "/practice", label: "Practice in the browser" },
       { href: "/review", label: "Daily review" },
       { href: "/compare", label: "Compare algorithms" },

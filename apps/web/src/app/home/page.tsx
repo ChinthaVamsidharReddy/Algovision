@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "Home" };
 const quick = [
   { href: "/algorithms", icon: "📚", title: "Browse algorithms", body: "The whole catalog, grouped by topic." },
   { href: "/paths", icon: "🧭", title: "Learning paths", body: "An ordered route with quizzes and certificates." },
+  { href: "/stories", icon: "🎬", title: "Stories", body: "Every algorithm as an everyday 3D story." },
   { href: "/practice", icon: "✍️", title: "Practice", body: "Write code and run it in your browser." },
   { href: "/review", icon: "🔁", title: "Daily review", body: "Revisit what you are about to forget." },
   { href: "/compare", icon: "⚖️", title: "Compare", body: "Two algorithms, side by side." },

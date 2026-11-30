@@ -66,6 +66,14 @@ for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["ph
   const xp = await page.getByTestId("xp").innerText();
   const expected = steps.length * 5 + steps.length * 20 + 100;
   check(`${label}: XP adds up (${expected})`, xp.startsWith(`${expected} XP`), xp);
+  check(`${label}: no stories watched yet`, (await page.getByTestId("stories-watched").innerText()).endsWith("0"));
+  await page.goto(`${base}/algorithms/linear-search`);
+  await page.getByTestId("story").waitFor();
+  for (let i = 0; i < 60 && (await page.getByTestId("story-moral").count()) === 0; i++) await page.keyboard.press("ArrowRight");
+  check(`${label}: the story's last step shows its moral`, (await page.getByTestId("story-moral").count()) === 1);
+  await page.goto(`${base}/dashboard`);
+  await page.getByTestId("engagement").waitFor();
+  check(`${label}: a story watched to the end is counted (5 XP for opening the algorithm and 5 for the story)`, (await page.getByTestId("stories-watched").innerText()).endsWith("1") && (await page.getByTestId("xp").innerText()).startsWith(`${expected + 10} XP`), (await page.getByTestId("xp").innerText()) + " | " + (await page.getByTestId("stories-watched").innerText()) + " | expected " + (expected + 10));
   check(`${label}: today counts as a one-day streak`, /^1 day/.test(await page.getByTestId("streak").innerText()));
   check(`${label}: badges are earned`, (await page.getByTestId("badges-earned").locator("li").count()) >= 3);
   check(`${label}: the certificate is listed`, await page.getByRole("link", { name: /Strings/ }).first().isVisible());

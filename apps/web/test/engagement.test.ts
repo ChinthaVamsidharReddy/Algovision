@@ -118,3 +118,29 @@ describe("activity log and solved marks", () => {
     expect(readDays().length).toBe(1);
   });
 });
+
+describe("stories watched", () => {
+  it("counts each watched story once, adds 5 XP each and earns the story badges", async () => {
+    const none = computeEngagement(base());
+    expect(none.storiesWatched).toBe(0);
+    const ids = Array.from({ length: 10 }, (_, i) => `s${i}`);
+    const e = computeEngagement(base({ storiesWatched: [...ids, "s0", "s1"] }));
+    expect(e.storiesWatched).toBe(10);
+    expect(e.xp).toBe(10 * XP.story);
+    const earned = e.badges.filter((b) => b.earned).map((b) => b.id);
+    expect(earned).toContain("story-listener");
+    expect(earned).toContain("storyteller");
+    expect(earned).not.toContain("story-fan");
+  });
+  it("remembers watched stories in this browser, once each, and ignores bad data", async () => {
+    const { markWatched, readWatched } = await import("../src/lib/story-progress");
+    localStorage.clear();
+    expect(markWatched("binary-search")).toBe(true);
+    expect(markWatched("binary-search")).toBe(false);
+    expect(markWatched("../evil")).toBe(false);
+    localStorage.setItem("av-stories-watched", "{not json");
+    expect(readWatched()).toEqual([]);
+    localStorage.setItem("av-stories-watched", JSON.stringify(["a", 3, "a", "b"]));
+    expect(readWatched()).toEqual(["a", "b"]);
+  });
+});
