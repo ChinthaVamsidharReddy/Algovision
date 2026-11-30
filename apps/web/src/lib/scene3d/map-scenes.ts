@@ -52,6 +52,11 @@ export function describeTree(story: TreeStory, step: ExecutionStep<"tree">, trac
     const b = pos(e.x2, e.y2);
     props.push({ id: `b${r2(a.x)},${r2(a.y)},${r2(b.x)},${r2(b.y)}`, kind: "beam", x: a.x, y: a.y, z: -0.05, to: { x: b.x, y: b.y, z: -0.05 }, color: BRANCH, thick: 0.1 });
   }
+  const rootNode = lay.nodes.reduce<(typeof lay.nodes)[number] | null>((best, n) => (best === null || n.y < best.y ? n : best), null);
+  if (rootNode) {
+    const rp = pos(rootNode.x, rootNode.y);
+    props.push({ id: "trunk", kind: "beam", x: rp.x, y: 0, z: -0.15, to: { x: rp.x, y: rp.y, z: -0.15 }, color: 0x78350f, thick: 0.2 });
+  }
   actors.push(...mascots(frame.actors, (id) => at.get(id) ?? null));
   const half = Math.max(2.4, (lay.width * k) / 2 + 0.8);
   return { minX: -half, maxX: half, maxY: top * k + 2.7, actors, props };
@@ -115,7 +120,8 @@ export function describeGraph(story: GraphStory, step: ExecutionStep<"graph">, t
     const a = pos(e.x1, e.y1);
     const b = pos(e.x2, e.y2);
     const on = active !== null && ((active.from === e.from && active.to === e.to) || (!step.state.directed && active.from === e.to && active.to === e.from));
-    props.push({ id: `r${r2(a.x)},${r2(a.z)},${r2(b.x)},${r2(b.z)}${on ? "on" : ""}`, kind: "beam", x: a.x, y: 0.03, z: a.z, to: { x: b.x, y: 0.03, z: b.z }, color: on ? ROAD_ON : ROAD, thick: on ? 0.26 : 0.16, arrow: step.state.directed });
+    props.push({ id: `r${r2(a.x)},${r2(a.z)},${r2(b.x)},${r2(b.z)}${on ? "on" : ""}`, kind: "beam", x: a.x, y: 0.03, z: a.z, to: { x: b.x, y: 0.03, z: b.z }, color: on ? ROAD_ON : ROAD, thick: on ? 0.34 : 0.26, arrow: step.state.directed });
+    props.push({ id: `l${r2(a.x)},${r2(a.z)},${r2(b.x)},${r2(b.z)}${on ? "on" : ""}`, kind: "beam", x: a.x, y: 0.17, z: a.z, to: { x: b.x, y: 0.17, z: b.z }, color: 0xf8fafc, thick: 0.035 });
     if (e.weight !== null) {
       const m = pos(e.mx, e.my);
       props.push({ id: `w${r2(m.x)},${r2(m.z)}${e.weight}`, kind: "text", x: m.x, y: 0.45, z: m.z, text: String(e.weight) });

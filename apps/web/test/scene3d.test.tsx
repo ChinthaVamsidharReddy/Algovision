@@ -102,7 +102,12 @@ describe("the generic 3D scenes (every row story and every stack or queue story)
           const where = `${story.id} / ${v.name} / step ${s.index}`;
           const ids = d.actors.map((a) => a.id);
           expect(new Set(ids).size, where).toBe(ids.length);
-          expect(d.actors.filter((a) => (a.kind === "person" || a.kind === "item") && a.item !== "water").length, where).toBe(story.frame(s, t).cells.length);
+          if (story.id === "n-queens-count") {
+            // a chessboard: n x n squares, and one queen for each row that has chosen a column
+            const n = story.frame(s, t).cells.length;
+            expect(d.actors.filter((a) => a.kind === "tile").length, where).toBe(n * n);
+            expect(d.actors.filter((a) => a.item === "queen").length, where).toBe(story.frame(s, t).cells.filter((c) => c.main !== "–").length);
+          } else expect(d.actors.filter((a) => (a.kind === "person" || a.kind === "item") && a.item !== "water").length, where).toBe(story.frame(s, t).cells.length);
           for (const a of d.actors) {
             expect(Number.isFinite(a.x) && Number.isFinite(a.z), where).toBe(true);
             expect(`${a.label ?? ""}${a.name ?? ""}`, where).not.toMatch(/undefined|NaN|null/);
@@ -209,5 +214,16 @@ describe("the generic 3D scenes (every row story and every stack or queue story)
     // the stories that say nothing keep people only when people are the point
     const people = rows.filter((x) => !x.look && !LOOKS[x.id]).map((x) => x.id).sort();
     expect(people).toEqual(["bubble-sort", "find-duplicate-floyd", "first-repeating-element", "majority-element-boyer-moore", "remove-duplicates-sorted", "selection-sort", "three-sum-count"].filter((id) => !rows.find((x) => x.id === id)?.look).sort());
+  });
+});
+
+describe("story of the day", () => {
+  it("picks the same story for the same day, a different one the next day, and never fails on an empty list", async () => {
+    const { pickStory } = await import("../src/components/home/story-of-the-day");
+    const list = [1, 2, 3].map((n) => ({ id: `s${n}`, title: `T${n}`, emoji: "x", hook: "h" }));
+    expect(pickStory(list, 10)).toEqual(pickStory(list, 10));
+    expect(pickStory(list, 10)?.id).not.toBe(pickStory(list, 11)?.id);
+    expect(pickStory(list, -1)?.id).toBe("s3");
+    expect(pickStory([], 5)).toBeNull();
   });
 });

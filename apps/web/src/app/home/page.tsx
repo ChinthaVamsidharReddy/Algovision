@@ -3,6 +3,8 @@ import Link from "next/link";
 import { catalogCards, groupCards } from "@/lib/catalog-cards";
 import { HomeGreeting } from "@/components/home/home-greeting";
 import { MiniVisual } from "@/components/home/mini-visual";
+import { StoryOfTheDay } from "@/components/home/story-of-the-day";
+import { CHAIN_STORIES, GRAPH_STORIES, GRID_STORIES, PILE_STORIES, STORIES, TREE_STORIES, TRIE_STORIES } from "@/lib/stories";
 import "../landing.css";
 
 export const metadata: Metadata = { title: "Home" };
@@ -24,6 +26,10 @@ const topicEmoji: Record<string, string> = {
 };
 
 const levelLabel = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" } as const;
+
+const storyPicks = [...STORIES, ...CHAIN_STORIES, ...TREE_STORIES, ...GRAPH_STORIES, ...GRID_STORIES, ...PILE_STORIES, ...TRIE_STORIES]
+  .map((s) => ({ id: s.id, title: s.title, emoji: s.emoji, hook: s.hook }))
+  .sort((a, b) => a.id.localeCompare(b.id));
 
 export default function HomePage() {
   const cards = catalogCards();
@@ -50,6 +56,7 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+        <StoryOfTheDay stories={storyPicks} />
       </section>
 
       <section aria-labelledby="start" className="space-y-5">

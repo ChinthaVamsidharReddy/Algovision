@@ -393,3 +393,15 @@ Six more row-based stories: best time to buy and sell stock (a shopper rememberi
 - No trace-schema change; classic 2D fallback and view toggle unchanged.
 - Tests: tsc clean, eslint clean, vitest 862/862, E2E scene3d, story, smoke (439/439) pass.
 - Known: small label overlap in Dutch-flag scene; mascots are emoji.
+
+### Batch 24 — 3D polish
+- Cars (hood, windows, lights, bumpers, wheel hubs), houses (door, windows, chimney) and coins (raised face) redrawn in `stage.ts`.
+- N-Queens is a real chessboard (`describeBoard`, new `queen` item): n x n squares, a queen per chosen column, the judge beside the row being checked.
+- People-emoji characters (judge, queen, worker, ...) are now small 3D helpers with name tags; non-person emoji (cart, tag, trophy, magnifier) stay badges.
+- Checked: dark theme and 390px phone width. Test for the board added to `test/scene3d.test.tsx`.
+
+### Batch 25 — Object mascots in 3D, tree and town polish, Story of the day
+- `stage.ts` `mascotProp`: trophy, magnifier, start/finish flags, pin, bulb, key, price tag and coin mascots are built in 3D with a name tag. Other object emoji stay badges (hundreds of distinct emoji; deliberately not modelled one by one).
+- Trees stand on a trunk; town roads are wider with a white centre lane stripe (`map-scenes.ts`).
+- Home page: "Story of the day" card (`components/home/story-of-the-day.tsx`): the date picks one of all stories, same pick all day, no backend, no trace change. Test added.
+- Checks: tsc, eslint clean; vitest 863/863; E2E scene3d, smoke 439/439, brand, learning, engagement, offline, story, practice pass (run separately).

@@ -1,5 +1,5 @@
 import type { ExecutionStep } from "@algovision/trace-schema";
-import { chainIds, type ArrayTrace, type ChainStory, type LinkedListTrace, type PileStory, type PileTrace, type Story, type Tone } from "@/lib/stories/types";
+import { chainIds, type ArrayTrace, type ChainStory, type LinkedListTrace, type PileStory, type PileTrace, type Story, type StoryFrame, type Tone } from "@/lib/stories/types";
 import { trackIds } from "./identity";
 import { LOOKS } from "./looks";
 import type { Actor3D, Prop3D, Scene3D } from "./types";
@@ -16,12 +16,13 @@ export const TONE_COLOR: Record<Tone, number> = { plain: 0x60a5fa, dim: 0x9ca3af
 export function describeRow(story: Story, step: ExecutionStep<"array">, trace: ArrayTrace): Scene3D {
   const look = story.look ?? LOOKS[story.id] ?? "person";
   const frames = trace.steps.filter((s) => s.index <= step.index).map((s) => story.frame(s, trace));
+  if (story.id === "n-queens-count") return describeBoard(frames[frames.length - 1]!);
   const ids = trackIds(frames.map((f) => f.cells.map((c) => c.main)));
   const frame = frames[frames.length - 1]!;
   const mine = ids[ids.length - 1]!;
   const n = frame.cells.length;
   const widest = Math.max(1, ...trace.steps.map((s) => story.frame(s, trace).cells.length));
-  const gap = look === "book" || look === "pencil" ? 0.85 : look === "locker" ? 1.0 : widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
+  const gap = look === "car" ? 1.25 : look === "book" || look === "pencil" ? 0.85 : look === "locker" ? 1.0 : widest > 9 ? 0.82 : widest > 6 ? 0.95 : 1.1;
   const sized = frame.cells.every((c) => c.bar !== undefined);
   // sorting stories line kids up by height: a kid's height follows the number when the story gives no bar of its own
   const first = trace.steps[0] ? story.frame(trace.steps[0], trace).cells.map((c) => Number(c.main)) : [];
@@ -77,6 +78,26 @@ export function describeRow(story: Story, step: ExecutionStep<"array">, trace: A
   }
   const wide = Math.max(n, 1);
   return { minX: -0.7, maxX: (wide - 1) * gap + 0.7, maxY: frame.actors.length ? (look === "person" ? 4.2 : hover + 0.9) : look === "person" ? 2.9 : tallest + 0.3, actors, props };
+}
+
+/** N-Queens as a real chessboard: one square per cell, a queen standing in the column each row has chosen, the judge beside the row being checked. */
+function describeBoard(frame: StoryFrame): Scene3D {
+  const n = Math.max(1, frame.cells.length);
+  const actors: Actor3D[] = [];
+  for (let r = 0; r < n; r++) {
+    const warn = frame.cells[r]?.tone === "warn";
+    for (let c = 0; c < n; c++) actors.push({ id: `sq${r}-${c}`, kind: "tile", x: c, z: r - (n - 1) / 2, color: warn ? 0xf59e0b : (r + c) % 2 === 0 ? 0xf1e4c3 : 0x7c5a3a });
+  }
+  frame.cells.forEach((cell, r) => {
+    const col = Number(String(cell.main).replace(/\D/g, ""));
+    if (!Number.isFinite(col) || col < 1 || col > n) return;
+    actors.push({ id: `queen${r}`, kind: "item", item: "queen", x: col - 1, z: r - (n - 1) / 2, y: 0.16, from: { x: col - 1, z: r - (n - 1) / 2, y: 1.8 }, size: 1.2, color: TONE_COLOR[cell.tone === "plain" ? "plain" : cell.tone], label: undefined });
+  });
+  for (const a of frame.actors) {
+    const r = Math.max(0, Math.min(n - 1, a.at));
+    actors.push({ id: `m-${a.id}`, kind: "sprite", emoji: a.emoji, name: a.name, x: -1.1, y: 0.2, z: r - (n - 1) / 2, color: 0xffffff });
+  }
+  return { minX: -1.6, maxX: n - 1 + 0.6, maxY: 2.6, tilt: 0.95, depth: n + 1, actors, props: [] };
 }
 
 /** The stack of plates or a line of people for any stack or queue story, drawn from what its frame already shows. */

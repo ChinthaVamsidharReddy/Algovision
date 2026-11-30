@@ -1,5 +1,7 @@
 import {
   AmbientLight,
+  TorusGeometry,
+  type BufferGeometry,
   BoxGeometry,
   CanvasTexture,
   CapsuleGeometry,
@@ -28,6 +30,13 @@ import {
 import type { Actor3D, Prop3D, Scene3D } from "@/lib/scene3d/types";
 
 const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
+/** Emoji that are people (a judge, a queen, a worker): these become small 3D helpers, everything else stays a badge. */
+const isHuman = (e?: string) => {
+  const cp = e?.codePointAt(0) ?? 0;
+  return (cp >= 0x1f466 && cp <= 0x1f478) || (cp >= 0x1f9d1 && cp <= 0x1f9dd) || (cp >= 0x1f481 && cp <= 0x1f487) || cp === 0x1f575 || cp === 0x1f9b8 || cp === 0x1f9b9;
+};
+const isProp = (e?: string) => ["🏆", "🔍", "🔎", "🚩", "🏁", "📍", "💡", "🔑", "🏷", "🪙"].includes((e ?? "").replace(/\uFE0F/g, ""));
+const hashOf = (t: string) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const SPEED = 2.6; // world units per second
 const TURN = 10; // how quickly a figure turns, per second
 
@@ -329,6 +338,10 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       const edge = new Mesh(geo.coinTop, mat(a.color, 0.4));
       edge.position.y = 1.0;
       sc.add(edge);
+      const face = new Mesh(geo.coinTop, mat(0xfde68a, 0.25));
+      face.scale.set(0.62, 1.4, 0.62);
+      face.position.y = 1.02;
+      sc.add(face);
     } else if (kind === "jar") {
       const liquid = new Mesh(geo.jarLiquid, mat(a.color, 0.3));
       liquid.position.y = 0.5;
@@ -343,22 +356,127 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       bulb = shown(new Mesh(geo.bulb, a.lit ? bulbOn : bulbOff));
       bulb.position.y = 0.9;
       node.add(bulb);
+    } else if (kind === "queen") {
+      const robe = mat(a.color, 0.35);
+      const foot = shown(new Mesh(geo.lampBase, robe));
+      foot.scale.set(1, 0.8, 1);
+      foot.position.y = 0.24;
+      node.add(foot);
+      const stem = shown(new Mesh(geo.pencil, robe));
+      stem.scale.set(1.5, 0.55, 1.5);
+      stem.position.y = 0.72;
+      node.add(stem);
+      const crown = shown(new Mesh(geo.bulb, mat(0xfacc15, 0.25)));
+      crown.scale.set(0.8, 0.75, 0.8);
+      crown.position.y = 1.12;
+      node.add(crown);
+      for (const [cx, cz] of [[0, 0.2], [0, -0.2], [0.2, 0], [-0.2, 0]] as const) {
+        const spike = new Mesh(geo.arrow, mat(0xfacc15, 0.25));
+        spike.scale.setScalar(0.6);
+        spike.position.set(cx, 1.42, cz);
+        node.add(spike);
+      }
     } else {
-      const body = shown(new Mesh(geo.carBody, mat(a.color, 0.4)));
+      const paint = mat(a.color, 0.25);
+      const body = shown(new Mesh(geo.carBody, paint));
       body.position.y = 0.3;
       node.add(body);
-      const cab = shown(new Mesh(geo.carCab, mat(0xe2e8f0, 0.3)));
-      cab.position.set(-0.05, 0.58, 0);
+      const hood = shown(new Mesh(geo.unit, paint));
+      hood.scale.set(0.3, 0.14, 0.5);
+      hood.position.set(0.32, 0.5, 0);
+      node.add(hood);
+      const cab = shown(new Mesh(geo.carCab, paint));
+      cab.position.set(-0.12, 0.6, 0);
+      cab.scale.set(0.9, 1, 1);
       node.add(cab);
+      const glassM = mat(0x93c5fd, 0.1);
+      for (const gz of [-0.225, 0.225]) {
+        const w = new Mesh(geo.unit, glassM);
+        w.scale.set(0.38, 0.17, 0.01);
+        w.position.set(-0.12, 0.62, gz);
+        node.add(w);
+      }
+      const front = new Mesh(geo.unit, glassM);
+      front.scale.set(0.01, 0.17, 0.36);
+      front.position.set(0.1, 0.62, 0);
+      node.add(front);
+      for (const hz of [-0.18, 0.18]) {
+        const lamp = new Mesh(geo.eye, bulbOn);
+        lamp.scale.setScalar(1.8);
+        lamp.position.set(0.46, 0.34, hz);
+        node.add(lamp);
+        const tail = new Mesh(geo.eye, mat(0xdc2626, 0.4));
+        tail.scale.setScalar(1.6);
+        tail.position.set(-0.46, 0.34, hz);
+        node.add(tail);
+      }
+      for (const bx of [0.47, -0.47]) {
+        const bump = new Mesh(geo.unit, mat(0x334155, 0.5));
+        bump.scale.set(0.05, 0.07, 0.54);
+        bump.position.set(bx, 0.2, 0);
+        node.add(bump);
+      }
       for (const [wx, wz] of [[-0.28, 0.27], [0.28, 0.27], [-0.28, -0.27], [0.28, -0.27]] as const) {
         const wheel = new Mesh(geo.wheel, mat(0x1f2937, 0.8));
         wheel.rotation.x = Math.PI / 2;
         wheel.position.set(wx, 0.14, wz);
         node.add(wheel);
+        const hub = new Mesh(geo.wheel, mat(0xcbd5e1, 0.3));
+        hub.scale.set(0.5, 1.1, 0.5);
+        hub.rotation.x = Math.PI / 2;
+        hub.position.set(wx, 0.14, wz);
+        node.add(hub);
       }
     }
     node.add(sc);
     return { node, sc, bulb };
+  }
+
+  /** A small 3D stand-in for the most common object emoji (trophy, magnifier, flags, key, bulb, tag, pin, coin); null for the rest. */
+  function mascotProp(emoji: string | undefined): Group | null {
+    const e = (emoji ?? "").replace(/\uFE0F/g, "");
+    const g = new Group();
+    const add = (geom: BufferGeometry, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rough = 0.4) => {
+      const m = shown(new Mesh(geom, mat(color, rough)));
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      g.add(m);
+      return m;
+    };
+    if (e === "🏆") {
+      add(geo.lampBase, 0xfacc15, 0, 0.12, 0, 0.8, 0.3, 0.8, 0.25);
+      add(geo.pencil, 0xfacc15, 0, 0.4, 0, 1.2, 0.35, 1.2, 0.25);
+      add(geo.cup, 0xfacc15, 0, 0.82, 0, 1.1, 0.9, 1.1, 0.25);
+    } else if (e === "🔍" || e === "🔎") {
+      const ring = shown(new Mesh(new TorusGeometry(0.26, 0.05, 10, 24), mat(0x475569, 0.4)));
+      ring.position.set(0, 0.62, 0);
+      g.add(ring);
+      add(geo.unit, 0xbfdbfe, 0, 0.62, 0, 0.5, 0.5, 0.02, 0.1);
+      const h = add(geo.unit, 0x92400e, 0.22, 0.28, 0, 0.07, 0.4, 0.07, 0.7);
+      h.rotation.z = 0.7;
+    } else if (e === "🚩" || e === "🏁") {
+      add(geo.unit, 0x94a3b8, 0, 0.5, 0, 0.05, 1.0, 0.05, 0.5);
+      add(geo.unit, e === "🏁" ? 0xf8fafc : 0xdc2626, 0.22, 0.85, 0, 0.42, 0.3, 0.02, 0.6);
+      if (e === "🏁") for (const [x, y] of [[0.12, 0.92], [0.32, 0.92], [0.22, 0.78]] as const) add(geo.unit, 0x111827, x, y, 0.012, 0.1, 0.1, 0.02, 0.6);
+    } else if (e === "📍") {
+      add(geo.arrow, 0xdc2626, 0, 0.3, 0, 1.2, 1.4, 1.2).rotation.z = Math.PI;
+      add(geo.bulb, 0xdc2626, 0, 0.72, 0, 0.8, 0.8, 0.8);
+    } else if (e === "💡") {
+      add(geo.bulb, 0xfde047, 0, 0.7, 0, 0.9, 0.9, 0.9, 0.3);
+      add(geo.lampBase, 0x64748b, 0, 0.36, 0, 0.5, 0.35, 0.5);
+    } else if (e === "🔑") {
+      const ring = shown(new Mesh(new TorusGeometry(0.16, 0.05, 10, 20), mat(0xfacc15, 0.3)));
+      ring.position.set(0, 0.8, 0);
+      g.add(ring);
+      add(geo.unit, 0xfacc15, 0, 0.4, 0, 0.07, 0.6, 0.07, 0.3);
+      add(geo.unit, 0xfacc15, 0.08, 0.24, 0, 0.14, 0.06, 0.06, 0.3);
+    } else if (e === "🏷") {
+      add(geo.unit, 0xfbbf24, 0, 0.6, 0, 0.5, 0.34, 0.04, 0.5);
+      add(geo.eye, 0x111827, -0.18, 0.6, 0.03, 1.6, 1.6, 1.6);
+    } else if (e === "🪙") {
+      add(geo.coin, 0xfacc15, 0, 0.6, 0, 1.2, 1.2, 1.2, 0.25).rotation.x = Math.PI / 2;
+    } else return null;
+    return g;
   }
 
   function makeObject(a: Actor3D): Figure {
@@ -404,6 +522,20 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = true;
       body.add(roof);
+      const door = new Mesh(geo.unit, mat(0x78350f, 0.7));
+      door.scale.set(0.2, 0.34, 0.02);
+      door.position.set(0, 0.17, 0.41);
+      body.add(door);
+      for (const wx of [-0.24, 0.24]) {
+        const win = new Mesh(geo.unit, mat(0xbae6fd, 0.15));
+        win.scale.set(0.17, 0.17, 0.02);
+        win.position.set(wx, 0.38, 0.41);
+        body.add(win);
+      }
+      const chim = new Mesh(geo.unit, mat(0x7f1d1d, 0.8));
+      chim.scale.set(0.12, 0.3, 0.12);
+      chim.position.set(0.22, 0.95, -0.1);
+      body.add(chim);
       labelY = 1.35;
     } else if (a.kind === "crate") {
       const m = new Mesh(geo.crate, mat(a.color, 0.55));
@@ -412,6 +544,9 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       m.receiveShadow = true;
       body.add(m);
       labelY = 0.95;
+    } else if (a.kind === "sprite" && mascotProp(a.emoji)) {
+      body.add(mascotProp(a.emoji)!);
+      labelY = 1.6;
     } else {
       const tex = mascot(a.emoji ?? "🙂", a.name ?? "");
       textures.push(tex);
@@ -435,6 +570,17 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
   }
 
   function makeFigure(a: Actor3D): Figure {
+    if (a.kind === "sprite" && isHuman(a.emoji)) {
+      const hue = [0x7c3aed, 0x0ea5e9, 0xe11d48, 0x16a34a, 0xea580c, 0xdb2777][hashOf(a.name ?? a.emoji ?? "") % 6]!;
+      const from0 = (q: Actor3D) => q.from?.y ?? q.y ?? 0;
+      const f = makeFigure({ ...a, kind: "clerk", color: hue, size: 0.8, id: a.id });
+      f.kind = "sprite";
+      f.labelY = 2.5;
+      f.ty = a.y ?? 0;
+      f.y = from0(a);
+      f.group.position.y = f.y;
+      return f;
+    }
     if (isObject(a.kind)) return makeObject(a);
     const group = new Group();
     const body = new Group();
@@ -746,7 +892,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
         f.face = a.face ?? f.face;
         f.pose = a.pose ?? "idle";
         f.ticket.visible = a.holds === "ticket";
-        setLabel(f, a.label);
+        setLabel(f, a.label ?? (a.kind === "sprite" && (isHuman(a.emoji) || isProp(a.emoji)) ? a.name : undefined));
         if (f.label) f.label.scale.set(f.labelK / f.group.scale.x, f.labelK / f.group.scale.x, 1);
       }
       // figures no longer listed that are already walking out finish their walk; anything else disappears
