@@ -90,6 +90,25 @@ for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["ph
   await page.emulateMedia({ media: "print" });
   check(`${label}: print view hides the buttons`, !(await page.getByRole("button", { name: /Print/ }).isVisible()));
   await page.emulateMedia({ media: "screen" });
+  // The story journey certificate: locked first, earned once every story is watched and every chapter quiz passed.
+  await page.goto(`${base}/stories/certificate`);
+  await page.getByTestId("journey-certificate-locked").waitFor();
+  check(`${label}: the journey certificate is locked at first`, /Stories watched: \d+ of 135/.test(await page.getByTestId("journey-certificate-locked").innerText()));
+  await page.goto(`${base}/stories`);
+  await page.getByTestId("journey").waitFor();
+  const topics = await page.getByTestId("journey-chapter").locator("summary > span:first-child").allInnerTexts();
+  await page.getByRole("tab", { name: "All stories" }).click();
+  const ids = await page.getByTestId("stories-list").locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href").split("/").pop()));
+  await page.evaluate(([i, t]) => { localStorage.setItem("av-stories-watched", JSON.stringify(i)); localStorage.setItem("av-chapters-passed", JSON.stringify(t)); }, [ids, topics.map((t) => t.replace(/^Chapter \d+: /, ""))]);
+  await page.getByRole("tab", { name: "Guided journey" }).click();
+  await page.reload();
+  await page.getByTestId("journey-certificate-link").waitFor();
+  check(`${label}: finishing the journey offers the certificate`, /finished the whole journey/.test(await page.getByTestId("journey-certificate-card").innerText()));
+  await page.getByTestId("journey-certificate-link").click();
+  await page.getByTestId("journey-certificate").waitFor();
+  check(`${label}: the journey certificate shows the name, 135 stories and a date`, (await page.getByTestId("journey-certificate-name").innerText()) === "Grace Hopper" && /all 135 algorithm stories/.test(await page.getByTestId("journey-certificate").innerText()) && /20\d\d/.test(await page.getByTestId("journey-certificate-date").innerText()));
+  check(`${label}: the journey certificate has no sideways scroll`, (await overflow()) <= 0, `${await overflow()}px`);
+  await axeCheck(page, `${label}: journey certificate`);
   check(`${label}: no page or console errors`, problems.length === 0, problems.join(" | "));
   await ctx.close();
 }

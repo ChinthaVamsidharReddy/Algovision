@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { readWatched } from "@/lib/story-progress";
+import {
+  journeyProgress,
+  markChapterPassed,
+  readPassedChapters,
+  readWatched,
+} from "@/lib/story-progress";
+import { ChapterQuiz } from "./chapter-quiz";
 
 export interface StoryCard {
   id: string;
@@ -74,8 +80,18 @@ export function buildJourney(cards: readonly StoryCard[]): Chapter[] {
   const by = new Map<string, StoryCard[]>();
   for (const c of cards) by.set(c.topic, [...(by.get(c.topic) ?? []), c]);
   return [...by.entries()]
-    .map(([topic, list]) => ({ topic, cards: [...list].sort((a, b) => rank(a) - rank(b) || a.algorithm.localeCompare(b.algorithm)) }))
-    .sort((a, b) => place(a.topic) - place(b.topic) || avg(a.cards, rank) - avg(b.cards, rank) || a.topic.localeCompare(b.topic));
+    .map(([topic, list]) => ({
+      topic,
+      cards: [...list].sort(
+        (a, b) => rank(a) - rank(b) || a.algorithm.localeCompare(b.algorithm),
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        place(a.topic) - place(b.topic) ||
+        avg(a.cards, rank) - avg(b.cards, rank) ||
+        a.topic.localeCompare(b.topic),
+    );
 }
 
 function avg(list: readonly StoryCard[], f: (c: StoryCard) => number): number {
@@ -96,6 +112,55 @@ export function nextStory(
   return null;
 }
 
+function JourneyCertificateCard({
+  cards,
+  chapters,
+  watched,
+  passedTopics,
+}: {
+  cards: readonly StoryCard[];
+  chapters: readonly Chapter[];
+  watched: ReadonlySet<string>;
+  passedTopics: ReadonlySet<string>;
+}) {
+  const p = journeyProgress(
+    cards.map((c) => c.id),
+    chapters.map((c) => c.topic),
+    [...watched],
+    [...passedTopics],
+  );
+  return (
+    <div
+      className="rounded-xl border border-border bg-surface p-4"
+      data-testid="journey-certificate-card"
+    >
+      {p.done ? (
+        <>
+          <p className="font-bold">You finished the whole journey! 🎓</p>
+          <Link
+            href="/stories/certificate"
+            data-testid="journey-certificate-link"
+            className="mt-2 inline-flex min-h-11 items-center rounded-md bg-accent px-4 font-semibold text-white"
+          >
+            Get your certificate
+          </Link>
+        </>
+      ) : (
+        <p className="text-sm text-muted">
+          Journey certificate: {p.totalStories - p.watched} stories to watch and{" "}
+          {p.totalChapters - p.passed} chapter quizzes to pass.{" "}
+          <Link
+            href="/stories/certificate"
+            className="font-semibold text-accent underline"
+          >
+            See what is missing
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Journey({
   cards,
   watched,
@@ -104,6 +169,10 @@ function Journey({
   watched: ReadonlySet<string>;
 }) {
   const chapters = useMemo(() => buildJourney(cards), [cards]);
+  const [passedTopics, setPassedTopics] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEffect(() => setPassedTopics(new Set(readPassedChapters())), []);
   const next = nextStory(chapters, watched);
   return (
     <div className="space-y-4" data-testid="journey">
@@ -134,6 +203,12 @@ function Journey({
           </p>
         )}
       </div>
+      <JourneyCertificateCard
+        cards={cards}
+        chapters={chapters}
+        watched={watched}
+        passedTopics={passedTopics}
+      />
       <ol className="space-y-3">
         {chapters.map((ch, i) => {
           const done = ch.cards.filter((c) => watched.has(c.id)).length;
@@ -151,6 +226,7 @@ function Journey({
                   <span className="text-sm font-semibold text-muted">
                     {done} of {ch.cards.length}
                     {done === ch.cards.length ? " ✓" : ""}
+                    {passedTopics.has(ch.topic) ? " · Quiz passed ★" : ""}
                   </span>
                 </summary>
                 <ol className="mt-2 space-y-1">
@@ -178,6 +254,15 @@ function Journey({
                     </li>
                   ))}
                 </ol>
+                <ChapterQuiz
+                  topic={ch.topic}
+                  chapter={ch.cards}
+                  others={cards.filter((c) => c.topic !== ch.topic)}
+                  onPass={() => {
+                    markChapterPassed(ch.topic);
+                    setPassedTopics(new Set(readPassedChapters()));
+                  }}
+                />
               </details>
             </li>
           );

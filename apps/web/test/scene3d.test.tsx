@@ -275,3 +275,63 @@ describe("story journey order", () => {
     expect(order).toEqual(["Array Basics", "Searching Basics", "Graph Algorithms", "Mystery Topic"]);
   });
 });
+
+describe("chapter quiz", () => {
+  const story = (n: number) => ({ id: `s${n}`, title: `Story ${n}`, hook: `Everyday hook number ${n} with enough words`, algorithm: `Algo ${n}` });
+  const chapter = [1, 2, 3, 4, 5, 6].map(story);
+  const others = [7, 8, 9].map(story);
+
+  it("asks up to 5 questions, each with the right answer among 4 distinct options", async () => {
+    const { buildChapterQuiz } = await import("../src/lib/story-quiz");
+    const qs = buildChapterQuiz(chapter, others, 1);
+    expect(qs.length).toBe(5);
+    for (const q of qs) {
+      expect(q.options.length).toBe(4);
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.options[q.answer]).toMatch(/^Algo \d$/);
+      expect(q.explanation).toContain(q.options[q.answer]!);
+    }
+    expect(new Set(qs.map((q) => q.id)).size).toBe(5);
+  });
+  it("is repeatable for a seed, differs for another, and borrows wrong options when the chapter is small", async () => {
+    const { buildChapterQuiz } = await import("../src/lib/story-quiz");
+    expect(buildChapterQuiz(chapter, others, 3)).toEqual(buildChapterQuiz(chapter, others, 3));
+    expect(buildChapterQuiz(chapter, others, 3)).not.toEqual(buildChapterQuiz(chapter, others, 4));
+    const small = buildChapterQuiz([story(1), story(2)], others, 1);
+    expect(small.length).toBe(2);
+    expect(small.every((q) => q.options.length === 4 && new Set(q.options).size === 4)).toBe(true);
+    expect(buildChapterQuiz([], others, 1)).toEqual([]);
+  });
+  it("passes at 80 percent and never on an empty quiz; remembers passed chapters once", async () => {
+    const { passed } = await import("../src/lib/story-quiz");
+    expect(passed(4, 5)).toBe(true);
+    expect(passed(3, 5)).toBe(false);
+    expect(passed(0, 0)).toBe(false);
+    const { markChapterPassed, readPassedChapters } = await import("../src/lib/story-progress");
+    localStorage.clear();
+    expect(markChapterPassed("Sorting")).toBe(true);
+    expect(markChapterPassed("Sorting")).toBe(false);
+    expect(readPassedChapters()).toEqual(["Sorting"]);
+    localStorage.setItem("av-chapters-passed", "oops");
+    expect(readPassedChapters()).toEqual([]);
+  });
+});
+
+describe("journey progress", () => {
+  it("is done only when every story is watched and every chapter quiz is passed", async () => {
+    const { journeyProgress, readJourneyFinished, noteJourneyFinished } = await import("../src/lib/story-progress");
+    const ids = ["a", "b", "c"];
+    const topics = ["T1", "T2"];
+    expect(journeyProgress(ids, topics, [], [])).toEqual({ watched: 0, totalStories: 3, passed: 0, totalChapters: 2, done: false });
+    expect(journeyProgress(ids, topics, ids, ["T1"]).done).toBe(false);
+    expect(journeyProgress(ids, topics, ["a", "b"], topics).done).toBe(false);
+    expect(journeyProgress(ids, topics, [...ids, "zzz"], [...topics, "other"])).toMatchObject({ watched: 3, passed: 2, done: true });
+    expect(journeyProgress([], [], [], []).done).toBe(false);
+    localStorage.clear();
+    expect(readJourneyFinished()).toBeNull();
+    expect(noteJourneyFinished("2026-12-01")).toBe("2026-12-01");
+    expect(noteJourneyFinished("2027-01-05")).toBe("2026-12-01");
+    localStorage.setItem("av-journey-finished", "not a date");
+    expect(readJourneyFinished()).toBeNull();
+  });
+});
