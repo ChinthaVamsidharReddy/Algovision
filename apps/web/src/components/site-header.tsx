@@ -1,49 +1,42 @@
 import Link from "next/link";
 import { brand } from "../../brand.config";
 import { Logo } from "./brand/logo";
-import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./auth/user-menu";
 import { HeaderSearch } from "./header-search";
 import { MobileMenu } from "./mobile-menu";
+import { NavLinks } from "./nav-links";
 import type { CatalogCard } from "@/lib/catalog-cards";
+
+function GearIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+    </svg>
+  );
+}
 
 export function SiteHeader({ cards }: { cards: CatalogCard[] }) {
   return (
     <header className="relative border-b border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
+        <Link href="/" className="mr-2 flex items-center gap-2 text-lg font-bold tracking-tight">
           <Logo size={32} />
           {brand.name}
         </Link>
-        <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 lg:max-w-xs">
+        <NavLinks />
+        <div className="order-last w-full lg:order-none lg:ml-auto lg:w-56 xl:w-64">
           <HeaderSearch cards={cards} />
         </div>
-        <MobileMenu />
-        <nav aria-label="Main" className="hidden items-center gap-3 lg:flex">
-          <Link href="/home" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Home
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <Link href="/settings" aria-label="Settings" title="Settings" className="hidden size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg lg:grid">
+            <GearIcon />
           </Link>
-          <Link href="/algorithms" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Algorithms
-          </Link>
-          <Link href="/paths" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Paths
-          </Link>
-          <Link href="/stories" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Stories
-          </Link>
-          <Link href="/practice" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Practice
-          </Link>
-          <Link href="/review" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Review
-          </Link>
-          <Link href="/compare" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-            Compare
-          </Link>
-          <ThemeToggle />
-          <UserMenu />
-        </nav>
+          <div className="hidden lg:block">
+            <UserMenu />
+          </div>
+          <MobileMenu />
+        </div>
       </div>
     </header>
   );

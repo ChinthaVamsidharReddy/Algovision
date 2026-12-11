@@ -29,8 +29,10 @@ const columns: { title: string; links: { href: string; label: string }[] }[] = [
     links: [
       { href: "/dashboard", label: "Dashboard" },
       { href: "/bookmarks", label: "Bookmarks" },
+      { href: "/settings", label: "Settings" },
       { href: "/login", label: "Sign in" },
       { href: "/register", label: "Create an account" },
+      { href: "/terms", label: "Terms and privacy" },
     ],
   },
 ];

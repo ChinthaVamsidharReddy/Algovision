@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { catalogCards } from "@/lib/catalog-cards";
 import { SiteHeader } from "@/components/site-header";
 import { PwaRegister } from "@/components/pwa-register";
+import { StorySync } from "@/components/stories/story-sync";
 import { WakeBanner } from "@/components/wake-banner";
 import "./globals.css";
 
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AuthProvider>
           <LearningProvider>
           <SiteHeader cards={catalogCards()} />
+          <StorySync />
           <WakeBanner />
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
             {children}

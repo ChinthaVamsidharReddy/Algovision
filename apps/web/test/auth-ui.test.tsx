@@ -115,6 +115,7 @@ describe("register", () => {
     await userEvent.type(screen.getByLabelText("Name"), "Ada");
     await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "tr1cky-Passphrase!");
+    await userEvent.click(screen.getByRole("checkbox", { name: /accept the terms/ }));
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByText("An account with this email already exists.")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
@@ -132,13 +133,53 @@ describe("register", () => {
   });
 
   it("creates the account, signs in and redirects", async () => {
-    const f = vi.fn().mockResolvedValue(json(201, { user: USER, accessToken: "t", accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString() }));
+    const f = vi.fn().mockImplementation(async () => json(201, { user: USER, accessToken: "t", accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString() }));
+    setup(<RegisterForm />, f);
+    await userEvent.type(screen.getByLabelText("Name"), "Ada");
+    await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "tr1cky-Passphrase!");
+    await userEvent.click(screen.getByRole("checkbox", { name: /accept the terms/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/dashboard"));
+    // The second call saves the study details with the terms accepted.
+    const put = f.mock.calls.find((c) => String(c[0]).endsWith("/api/v1/me/profile"));
+    expect(put).toBeTruthy();
+    expect(JSON.parse(String((put![1] as RequestInit).body))).toMatchObject({ fullName: "Ada", acceptedTerms: true });
+  });
+
+  it("will not create an account until the terms are accepted", async () => {
+    const f = vi.fn();
     setup(<RegisterForm />, f);
     await userEvent.type(screen.getByLabelText("Name"), "Ada");
     await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "tr1cky-Passphrase!");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/dashboard"));
+    expect(screen.getByText("Please accept the terms to create your account.")).toBeInTheDocument();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("checks the study details before calling the API", async () => {
+    const f = vi.fn();
+    setup(<RegisterForm />, f);
+    await userEvent.type(screen.getByLabelText("Name"), "Ada");
+    await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "tr1cky-Passphrase!");
+    await userEvent.type(screen.getByLabelText("Graduation year"), "1900");
+    await userEvent.click(screen.getByRole("checkbox", { name: /accept the terms/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByText(/Enter a year between 1980 and/)).toBeInTheDocument();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("sends the person to the profile page to finish when saving the details fails", async () => {
+    const f = vi.fn().mockResolvedValueOnce(json(201, { user: USER, accessToken: "t", accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString() })).mockResolvedValue(json(500));
+    setup(<RegisterForm />, f);
+    await userEvent.type(screen.getByLabelText("Name"), "Ada");
+    await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "tr1cky-Passphrase!");
+    await userEvent.click(screen.getByRole("checkbox", { name: /accept the terms/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/profile?finish=1&next=%2Fdashboard"));
   });
 });
 
@@ -203,8 +244,18 @@ describe("user menu", () => {
     const f = vi.fn().mockResolvedValueOnce(ok()).mockResolvedValue(json(204));
     const { client } = setup(<UserMenu />, f);
     await act(() => client.login("ada@example.com", "pw"));
-    expect(screen.getByText("Hi, Ada")).toBeInTheDocument();
+    const avatar = screen.getByRole("button", { name: /Account menu for Ada/ });
+    expect(avatar).toHaveTextContent("AL");
+    expect(avatar).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: "Bookmarks" })).toBeNull();
+    await userEvent.click(avatar);
+    expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("link", { name: "Bookmarks" })).toHaveAttribute("href", "/bookmarks");
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(avatar).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(avatar);
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();

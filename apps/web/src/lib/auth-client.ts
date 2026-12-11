@@ -187,6 +187,13 @@ export class AuthClient {
     this.accept(await apiJson<SessionResponse>("/api/v1/auth/register", this.opts({ method: "POST", body: { email, password, fullName } })));
   }
 
+  /** Keeps the signed-in name in step after the learner renames themselves on the profile page. */
+  updateName(fullName: string): void {
+    if (this.state.status === "authenticated" && this.state.user.fullName !== fullName) {
+      this.set({ status: "authenticated", user: { ...this.state.user, fullName } });
+    }
+  }
+
   /** Always ends the local session, even if the server cannot be reached. */
   async logout(): Promise<void> {
     try {
@@ -196,6 +203,16 @@ export class AuthClient {
     } finally {
       this.clear();
     }
+  }
+
+  /**
+   * Permanently deletes the signed-in account after the password is confirmed. Never retried automatically:
+   * a repeated attempt after a lost reply would only say the session is gone. On success the local session ends too.
+   */
+  async deleteAccount(password: string): Promise<void> {
+    await this.awake();
+    await this.request("/api/v1/auth/delete-account", { method: "POST", body: { password }, retries: 0 });
+    this.clear();
   }
 
   async forgotPassword(email: string): Promise<string> {

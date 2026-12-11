@@ -335,3 +335,70 @@ describe("journey progress", () => {
     expect(readJourneyFinished()).toBeNull();
   });
 });
+
+describe("story progress sync", () => {
+  it("merges the account's progress into this browser as a union with the earlier finish day, and never removes anything", async () => {
+    const { applyRemote, localSnapshot, markWatched, noteJourneyFinished, clearStoryProgress, SYNCED_EVENT } = await import("../src/lib/story-progress");
+    localStorage.clear();
+    markWatched("binary-search");
+    noteJourneyFinished("2026-12-05");
+    let announced = 0;
+    const on = () => announced++;
+    window.addEventListener(SYNCED_EVENT, on);
+    expect(applyRemote({ watched: ["binary-search", "bubble-sort", "BAD ID"], chaptersPassed: ["Sorting"], finishedOn: "2026-12-01" })).toBe(true);
+    expect(localSnapshot()).toEqual({ watched: ["binary-search", "bubble-sort"], chaptersPassed: ["Sorting"], finishedOn: "2026-12-01" });
+    expect(applyRemote({ watched: [], chaptersPassed: [], finishedOn: "2026-12-09" })).toBe(false);
+    expect(announced).toBe(1);
+    clearStoryProgress();
+    expect(localSnapshot()).toEqual({ watched: [], chaptersPassed: [], finishedOn: null });
+    window.removeEventListener(SYNCED_EVENT, on);
+  });
+
+  it("announces local changes so the sync can send them", async () => {
+    const { markWatched, markChapterPassed, CHANGED_EVENT } = await import("../src/lib/story-progress");
+    localStorage.clear();
+    let n = 0;
+    const on = () => n++;
+    window.addEventListener(CHANGED_EVENT, on);
+    markWatched("x-story");
+    markWatched("x-story");
+    markChapterPassed("Sorting");
+    expect(n).toBe(2);
+    window.removeEventListener(CHANGED_EVENT, on);
+  });
+
+  it("sends the local progress, merges the reply, and reports failure without losing anything", async () => {
+    const { syncStories } = await import("../src/lib/story-sync");
+    const { localSnapshot, markWatched } = await import("../src/lib/story-progress");
+    localStorage.clear();
+    markWatched("a-story");
+    const request = vi.fn().mockResolvedValue({ watched: ["a-story", "b-story"], chaptersPassed: ["Sorting"], finishedOn: null });
+    expect(await syncStories({ request } as never)).toBe(true);
+    expect(request).toHaveBeenCalledWith("/api/v1/me/stories", { method: "PUT", body: { watched: ["a-story"], chaptersPassed: [], finishedOn: null } });
+    expect(localSnapshot().watched).toEqual(["a-story", "b-story"]);
+    const failing = vi.fn().mockRejectedValue(new Error("offline"));
+    expect(await syncStories({ request: failing } as never)).toBe(false);
+    expect(localSnapshot().watched).toEqual(["a-story", "b-story"]);
+    const garbage = vi.fn().mockResolvedValue({ nonsense: true });
+    expect(await syncStories({ request: garbage } as never)).toBe(true);
+    expect(localSnapshot().watched).toEqual(["a-story", "b-story"]);
+  });
+});
+
+describe("share card", () => {
+  it("puts only the chosen words on the card, trimmed and limited", async () => {
+    const { shareCardSpec, wrapLines } = await import("../src/lib/share-card");
+    const base = { kicker: "Story Journey", headline: "I finished it", details: ["one", "two", "three", "four"], day: "2026-12-01" };
+    const without = shareCardSpec(base);
+    expect(without.name).toBeNull();
+    expect(without.details).toEqual(["one", "two", "three"]);
+    expect(without.brand).toBe("AlgoMigo");
+    expect(without.date).toMatch(/2026/);
+    expect(shareCardSpec({ ...base, name: "  Grace   Hopper " }).name).toBe("Grace Hopper");
+    expect(shareCardSpec({ ...base, name: "x".repeat(200) }).name!.length).toBeLessThanOrEqual(60);
+    expect(shareCardSpec({ ...base, day: "nonsense" }).date).toBe("");
+    expect(wrapLines("aa bb cc dd", 5, (s) => s.length)).toEqual(["aa bb", "cc dd"]);
+    expect(wrapLines("supercalifragilistic a", 5, (s) => s.length)).toEqual(["supercalifragilistic", "a"]);
+    expect(wrapLines("", 5, (s) => s.length)).toEqual([]);
+  });
+});

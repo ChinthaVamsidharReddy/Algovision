@@ -43,8 +43,13 @@ check("service worker is served as JavaScript and is never cached", sw.ok() && (
 await page.goto(`${base}/algorithms/binary-search`, { waitUntil: "load" });
 await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated", null, { timeout: 20000 });
 check("service worker is active", true);
-await page.reload({ waitUntil: "load" }); // now controlled; this load is what gets cached for offline use
-await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+// A page is controlled once the worker has claimed it; if a reload still shows no controller, reload again.
+for (let attempt = 0; attempt < 4; attempt++) {
+  await page.reload({ waitUntil: "load" }); // this load is what gets cached for offline use
+  if (await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 6000 }).then(() => true, () => false)) break;
+}
+await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+await page.reload({ waitUntil: "load" }); // one more load that is certainly under the worker, so this page is in the cache
 await page.goto(`${base}/algorithms/linear-search`, { waitUntil: "load" });
 await page.goto(`${base}/review`, { waitUntil: "load" });
 await page.waitForTimeout(500);
@@ -52,7 +57,7 @@ await page.waitForTimeout(500);
 await context.setOffline(true);
 await page.goto(`${base}/algorithms/binary-search`, { waitUntil: "domcontentloaded" });
 await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 15000 });
-check("a visited algorithm page opens offline", /binary search/i.test(await page.getByRole("heading", { level: 1 }).first().innerText()));
+const h1 = await page.getByRole("heading", { level: 1 }).first().innerText(); check("a visited algorithm page opens offline", /binary search/i.test(h1), h1);
 await page.getByRole("button", { name: /next step|step forward|next/i }).first().click({ timeout: 10000 }).catch(() => undefined);
 check("the visualization still runs offline", (await page.locator("svg").count()) > 0);
 await page.goto(`${base}/algorithms/merge-sort`, { waitUntil: "domcontentloaded" });

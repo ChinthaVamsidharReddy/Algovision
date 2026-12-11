@@ -106,6 +106,30 @@ class AuthServiceTest {
     }
 
     @Test
+    void deleteAccountNeedsTheRightPasswordAndRemovesTheAccountAndItsSessions() {
+        var session = auth.register("ada@example.com", PASSWORD, "Ada", null);
+        assertEquals(AuthException.Code.WRONG_PASSWORD, codeOf(() -> auth.deleteAccount(session.accessToken(), "nope-nope-nope")));
+        assertEquals(AuthException.Code.WRONG_PASSWORD, codeOf(() -> auth.deleteAccount(session.accessToken(), null)));
+        assertEquals(AuthException.Code.WRONG_PASSWORD, codeOf(() -> auth.deleteAccount(session.accessToken(), "")));
+        assertEquals(1, users.byId.size());
+
+        auth.deleteAccount(session.accessToken(), PASSWORD);
+        assertTrue(users.byId.isEmpty());
+        assertEquals(AuthException.Code.TOKEN_INVALID, codeOf(() -> auth.refresh(session.refreshToken(), null)));
+        assertEquals(AuthException.Code.INVALID_CREDENTIALS, codeOf(() -> auth.login("ada@example.com", PASSWORD, null)));
+    }
+
+    @Test
+    void deleteAccountWrongPasswordsCountTowardTheSameLockout() {
+        var session = auth.register("ada@example.com", PASSWORD, "Ada", null);
+        for (int i = 0; i < 5; i++) {
+            assertEquals(AuthException.Code.WRONG_PASSWORD, codeOf(() -> auth.deleteAccount(session.accessToken(), "wrong-wrong-wrong")));
+        }
+        assertEquals(AuthException.Code.TOO_MANY_ATTEMPTS, codeOf(() -> auth.deleteAccount(session.accessToken(), PASSWORD)));
+        assertEquals(1, users.byId.size());
+    }
+
+    @Test
     void logoutMakesTheRefreshTokenUseless() {
         var s = auth.register("ada@example.com", PASSWORD, "Ada", null);
         auth.logout(s.refreshToken());

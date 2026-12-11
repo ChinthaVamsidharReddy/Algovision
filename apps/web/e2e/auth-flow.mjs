@@ -35,7 +35,7 @@ await page.goto(`${base}/algorithms`);
 check("guest header shows Sign in and Sign up", (await header.getByRole("link", { name: "Sign in" }).isVisible()) && (await header.getByRole("link", { name: "Sign up" }).isVisible()));
 const topicHeadings = await page.getByRole("heading", { level: 2 }).count();
 check("guest sees the progress-free catalog with grouped topics", topicHeadings >= 5, `${topicHeadings} category headings`);
-const guestBookmark = await page.getByRole("link", { name: /Bookmark/ }).first().getAttribute("href");
+const guestBookmark = await page.locator('main a[href^="/login?next="]').filter({ hasText: /Bookmark/ }).first().getAttribute("href");
 check("guest bookmark link returns here after sign-in", guestBookmark === "/login?next=%2Falgorithms", guestBookmark ?? "");
 await page.goto(`${base}/dashboard`);
 check("guest dashboard asks to sign in", await page.getByRole("heading", { name: /Sign in to see your learning progress/ }).isVisible());
@@ -49,9 +49,12 @@ await page.getByRole("button", { name: "Create account" }).click();
 check("short password is rejected inline", await page.getByText("Use at least 10 characters.").isVisible());
 await page.getByLabel("Password").fill("tr1cky-Passphrase!");
 await page.getByRole("button", { name: "Create account" }).click();
+check("the terms must be accepted", await page.getByText("Please accept the terms to create your account.").isVisible());
+await page.getByRole("checkbox", { name: /accept the terms/ }).check();
+await page.getByRole("button", { name: "Create account" }).click();
 await page.waitForURL("**/dashboard");
 check("register signs in and lands on the dashboard", await page.getByRole("heading", { name: "My learning" }).isVisible());
-check("header greets the member", await header.getByText("Hi, Ada").isVisible());
+check("header greets the member", await header.getByRole("button", { name: /Account menu for Ada/ }).isVisible());
 check("new learner sees the first-step prompt", await page.getByText(/You have not started anything yet/).isVisible());
 
 // ---- progress + bookmark ----
@@ -76,13 +79,13 @@ await page.screenshot({ path: `${out}/bookmarks.png` });
 
 // ---- session survives reload; two tabs refresh at once without tripping reuse detection ----
 await page.reload();
-check("reload restores the session from the refresh cookie", await header.getByText("Hi, Ada").waitFor().then(() => true, () => false));
+check("reload restores the session from the refresh cookie", await header.getByRole("button", { name: /Account menu for Ada/ }).waitFor().then(() => true, () => false));
 const tab2 = await ctx.newPage();
 await Promise.all([page.reload(), tab2.goto(`${base}/dashboard`)]);
 await Promise.all([page.waitForLoadState("load"), tab2.waitForLoadState("load")]);
 await Promise.all([page.reload(), tab2.reload()]);
 await page.waitForLoadState("load"); await tab2.waitForLoadState("load");
-check("two tabs reloading together stay signed in", (await header.getByText("Hi, Ada").isVisible()) && (await tab2.getByRole("banner").getByText("Hi, Ada").isVisible()));
+check("two tabs reloading together stay signed in", (await header.getByRole("button", { name: /Account menu for Ada/ }).isVisible()) && (await tab2.getByRole("banner").getByRole("button", { name: /Account menu for Ada/ }).isVisible()));
 check("no refresh-token reuse was detected by the server", !(await stubEvents()).includes("REUSE DETECTED"));
 await tab2.close();
 const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }));
@@ -105,6 +108,7 @@ await page.goto(`${base}/search?q=zzzz`);
 check("no-match state offers a reset", await page.getByRole("button", { name: "Clear search and filters" }).isVisible());
 
 // ---- sign out ----
+await header.getByRole("button", { name: /Account menu for Ada/ }).click();
 await page.getByRole("button", { name: "Sign out" }).click();
 await page.waitForURL(`${base}/`);
 check("sign out returns to guest header", await header.getByRole("link", { name: "Sign in" }).isVisible());
@@ -143,7 +147,7 @@ check("the old password no longer works", await page.getByText("The email or pas
 await page.getByLabel("Password").fill("an0ther-Good-Passphrase");
 await page.getByRole("button", { name: "Sign in" }).click();
 await page.waitForURL("**/dashboard");
-check("the new password signs in", await header.getByText("Hi, Ada").isVisible());
+check("the new password signs in", await header.getByRole("button", { name: /Account menu for Ada/ }).isVisible());
 check("progress and bookmarks survive the password reset", (await page.getByRole("progressbar", { name: "Overall progress" }).getAttribute("aria-valuenow")) === String(now));
 await page.goto(link);
 await page.getByLabel("New password", { exact: true }).fill("yet-An0ther-Passphrase");
@@ -173,18 +177,19 @@ await p3.goto(`${base}/algorithms`);
 await p3.waitForLoadState("load");
 check("360px signed out: header fits and desktop links are hidden", (await overflowOf()) <= 0 && !(await p3.getByRole("navigation", { name: "Main", exact: true }).isVisible()));
 await p3.getByRole("button", { name: /Menu/ }).click();
-check("360px signed out: menu lists Algorithms, Sign in, Sign up, theme", (await menu().getByRole("link", { name: "Sign in" }).isVisible()) && (await menu().getByRole("link", { name: "Sign up" }).isVisible()) && (await menu().getByRole("button", { name: /theme/ }).isVisible()));
+check("360px signed out: menu lists Algorithms, Sign in, Sign up, theme", (await menu().getByRole("link", { name: "Sign in" }).isVisible()) && (await menu().getByRole("link", { name: "Sign up" }).isVisible()) && (await menu().getByRole("link", { name: "Settings" }).isVisible()));
 await menu().getByRole("link", { name: "Sign up" }).click();
 await p3.waitForURL("**/register");
 await p3.getByLabel("Name").fill("Grace Hopper");
 await p3.getByLabel("Email").fill("grace@example.com");
 await p3.getByLabel("Password").fill("tr1cky-Passphrase!");
+await p3.getByRole("checkbox", { name: /accept the terms/ }).check();
 await p3.getByRole("button", { name: "Create account" }).click();
 await p3.waitForURL("**/dashboard");
 check("360px signed in: no sideways scroll on the dashboard", (await overflowOf()) <= 0, `overflow ${await overflowOf()}px`);
 await p3.getByRole("button", { name: /Menu/ }).click();
 const panel = await p3.getByRole("navigation", { name: "Main menu" }).boundingBox();
-check("360px signed in: menu shows My learning, Bookmarks, name and Sign out inside the screen", (await menu().getByRole("link", { name: "My learning" }).isVisible()) && (await menu().getByRole("link", { name: "Bookmarks" }).isVisible()) && (await menu().getByText("Hi, Grace").isVisible()) && (await menu().getByRole("button", { name: "Sign out" }).isVisible()) && !!panel && panel.x >= 0 && panel.x + panel.width <= 360, JSON.stringify(panel));
+check("360px signed in: menu shows My learning, Bookmarks, name and Sign out inside the screen", (await menu().getByRole("link", { name: "My learning" }).isVisible()) && (await menu().getByRole("link", { name: "Bookmarks" }).isVisible()) && (await menu().getByText("Signed in as Grace Hopper").isVisible()) && (await menu().getByRole("button", { name: "Sign out" }).isVisible()) && !!panel && panel.x >= 0 && panel.x + panel.width <= 360, JSON.stringify(panel));
 await p3.screenshot({ path: `${out}/phone-menu-signed-in.png` });
 await menu().getByRole("link", { name: "Bookmarks" }).click();
 await p3.waitForURL("**/bookmarks");

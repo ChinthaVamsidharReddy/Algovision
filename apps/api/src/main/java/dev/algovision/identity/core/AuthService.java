@@ -100,6 +100,30 @@ public final class AuthService {
         return account;
     }
 
+    /**
+     * Deletes the signed-in learner's account after they confirm with their password. Every session ends and
+     * everything they own is removed. A wrong password counts toward the same limit as sign-in attempts.
+     */
+    public void deleteAccount(String accessToken, String password) {
+        UserStore.Account account = authenticate(accessToken);
+        if (password == null || password.isEmpty() || password.length() > InputRules.PASSWORD_MAX) {
+            hasher.verify(DUMMY_PASSWORD, dummyHash);
+            throw wrongPassword();
+        }
+        throttle.checkAllowed(account.email());
+        if (!hasher.verify(password, account.passwordHash())) {
+            throttle.recordFailure(account.email());
+            throw wrongPassword();
+        }
+        throttle.recordSuccess(account.email());
+        refreshTokens.revokeAll(account.id());
+        users.delete(account.id());
+    }
+
+    private static AuthException wrongPassword() {
+        return new AuthException(AuthException.Code.WRONG_PASSWORD, "That password is not correct.");
+    }
+
     private Session open(UserStore.Account account, RefreshTokenService.Issued refresh) {
         AccessTokenService.Issued access = accessTokens.issue(account.id(), account.roles());
         return new Session(account, access.token(), access.expiresAt(), refresh.rawToken(), refresh.expiresAt());

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { catalogCards, groupCards } from "@/lib/catalog-cards";
 import { HomeGreeting } from "@/components/home/home-greeting";
 import { MiniVisual } from "@/components/home/mini-visual";
+import { ContinueCard } from "@/components/home/continue-card";
+import { storyCards } from "@/lib/story-cards";
 import { StoryOfTheDay } from "@/components/home/story-of-the-day";
 import { CHAIN_STORIES, GRAPH_STORIES, GRID_STORIES, PILE_STORIES, STORIES, TREE_STORIES, TRIE_STORIES } from "@/lib/stories";
 import "../landing.css";
@@ -42,6 +44,7 @@ export default function HomePage() {
       <section aria-label="Welcome" className="lp-bleed space-y-8 pb-4 pt-4">
         <div className="lp-dots" aria-hidden="true" />
         <HomeGreeting />
+        <ContinueCard algorithms={cards.map((c) => ({ id: c.id, title: c.title, category: c.categoryName }))} stories={storyCards()} />
         <ul aria-label="Quick links" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {quick.map((q, i) => (
             <li key={q.href} className="lp-fade-up" style={{ ["--d" as string]: `${i * 70}ms` }}>

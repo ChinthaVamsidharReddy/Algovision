@@ -32,7 +32,8 @@ public class AuthExceptionHandler {
             case INVALID_INPUT, RESET_TOKEN_INVALID -> HttpStatus.BAD_REQUEST;
             case EMAIL_TAKEN -> HttpStatus.CONFLICT;
             case INVALID_CREDENTIALS, TOKEN_INVALID, TOKEN_REUSED -> HttpStatus.UNAUTHORIZED;
-            case ACCOUNT_DISABLED -> HttpStatus.FORBIDDEN;
+            // 403, not 401: the web app answers a 401 by refreshing the session, which a wrong password must not trigger.
+            case ACCOUNT_DISABLED, WRONG_PASSWORD -> HttpStatus.FORBIDDEN;
             case TOO_MANY_ATTEMPTS -> HttpStatus.TOO_MANY_REQUESTS;
         };
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, ex.getMessage());

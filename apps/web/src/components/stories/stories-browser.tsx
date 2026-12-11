@@ -8,6 +8,7 @@ import {
   readPassedChapters,
   readWatched,
 } from "@/lib/story-progress";
+import { useStorySyncVersion } from "@/lib/use-story-sync-version";
 import { ChapterQuiz } from "./chapter-quiz";
 
 export interface StoryCard {
@@ -172,7 +173,11 @@ function Journey({
   const [passedTopics, setPassedTopics] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  useEffect(() => setPassedTopics(new Set(readPassedChapters())), []);
+  const syncVersion = useStorySyncVersion();
+  useEffect(
+    () => setPassedTopics(new Set(readPassedChapters())),
+    [syncVersion],
+  );
   const next = nextStory(chapters, watched);
   return (
     <div className="space-y-4" data-testid="journey">
@@ -278,7 +283,8 @@ export function StoriesBrowser({ cards }: { cards: readonly StoryCard[] }) {
   const [topic, setTopic] = useState("all");
   const [onlyUnwatched, setOnlyUnwatched] = useState(false);
   const [tab, setTab] = useState<"journey" | "all">("journey");
-  useEffect(() => setWatched(new Set(readWatched())), []);
+  const syncVersion = useStorySyncVersion();
+  useEffect(() => setWatched(new Set(readWatched())), [syncVersion]);
   const topics = useMemo(
     () => [...new Set(cards.map((c) => c.topic))],
     [cards],

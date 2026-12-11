@@ -36,6 +36,8 @@ public class AuthController {
 
     public record ForgotPasswordRequest(String email) {}
 
+    public record DeleteAccountRequest(String password) {}
+
     public record ResetPasswordRequest(String token, String password) {}
 
     public record Accepted(String message) {}
@@ -77,6 +79,17 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         auth.logout(refreshCookie(request));
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookies.clear().toString())
+                .cacheControl(CacheControl.noStore())
+                .build();
+    }
+
+    /** Permanently deletes the signed-in account; the body must repeat the password. */
+    @PostMapping("/delete-account")
+    public ResponseEntity<Void> deleteAccount(
+            @RequestBody DeleteAccountRequest body, @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        auth.deleteAccount(BearerToken.extract(authorization), body.password());
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookies.clear().toString())
                 .cacheControl(CacheControl.noStore())

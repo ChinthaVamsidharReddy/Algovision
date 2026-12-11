@@ -56,10 +56,12 @@ await session({ viewport: { width: 1360, height: 900 } }, async (page, problems)
   await page.getByRole("button", { name: "Replay" }).waitFor({ timeout: 8000 });
   check("desktop: autoplay reaches the end", true);
 
-  await page.getByRole("button", { name: /theme/ }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.getByRole("radio", { name: /^Dark/ }).check();
   await page.screenshot({ path: `${out}/desktop-theme-toggled.png`, fullPage: true });
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
-  check("desktop: theme toggle sets data-theme", theme === "dark" || theme === "light", String(theme));
+  check("desktop: the Settings page sets the dark theme", theme === "dark", String(theme));
   await page.reload();
   const persisted = await page.evaluate(() => document.documentElement.dataset.theme);
   check("desktop: theme persists across reload", persisted === theme, String(persisted));

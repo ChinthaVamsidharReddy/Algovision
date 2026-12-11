@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getAlgorithm, listAlgorithms } from "@algovision/algorithms";
 import { Workspace, WorkspaceSkeleton } from "@/components/workspace/workspace";
 import { AlgorithmExtras } from "@/components/learning/algorithm-extras";
+import { LastVisitRecorder } from "@/components/learning/last-visit-recorder";
 import { NotesBox } from "@/components/learning/notes-box";
 import { extrasFor } from "@/lib/learning-data";
 
@@ -26,6 +27,7 @@ export default async function AlgorithmPage({ params }: Props) {
   if (!getAlgorithm(slug)) notFound();
   return (
     <>
+      <LastVisitRecorder id={slug} />
       <Suspense fallback={<WorkspaceSkeleton />}>
         <Workspace algorithmId={slug} />
       </Suspense>

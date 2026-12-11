@@ -37,7 +37,7 @@ class MigrationIT {
                 "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
                         + "AND table_type = 'BASE TABLE' AND table_name <> 'flyway_schema_history'",
                 Integer.class);
-        assertEquals(20, tables);
+        assertEquals(23, tables);
 
         List<String> roles = jdbc.queryForList("SELECT name FROM roles ORDER BY name", String.class);
         assertEquals(List.of("ROLE_ADMIN", "ROLE_STUDENT"), roles, "ROLE_INSTRUCTOR must not exist in MVP 1");

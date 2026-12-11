@@ -128,4 +128,43 @@ class LearningServiceTest {
         assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class, () -> service.savePreferences(user, "java", null, 1.0))));
         assertTrue(store.prefs.isEmpty());
     }
+
+    @Test
+    void storyProgressMergesAsAUnionAndKeepsTheEarliestFinishDay() {
+        service.mergeStoryProgress(user, java.util.List.of("binary-search", "bubble-sort"), java.util.List.of("Searching"), "2026-01-01");
+        var merged = service.mergeStoryProgress(user, java.util.List.of("linear-search", "binary-search"), java.util.List.of("Sorting"), "2025-12-30");
+        assertEquals(java.util.List.of("binary-search", "bubble-sort", "linear-search"), merged.watched());
+        assertEquals(java.util.List.of("Searching", "Sorting"), merged.chaptersPassed());
+        assertEquals("2025-12-30", merged.finishedOn());
+        assertEquals("2025-12-30", service.mergeStoryProgress(user, null, null, "2026-01-01").finishedOn());
+    }
+
+    @Test
+    void storyProgressIsPerUserAndEmptyByDefault() {
+        service.mergeStoryProgress(user, java.util.List.of("binary-search"), java.util.List.of(), null);
+        assertTrue(service.storyProgress(other).watched().isEmpty());
+        assertNull(service.storyProgress(user).finishedOn());
+    }
+
+    @Test
+    void storyProgressRejectsBadInputAndWritesNothing() {
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, java.util.List.of("ok-id", "Bad Id!"), java.util.List.of(), null))));
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, java.util.List.of(), java.util.List.of("<script>"), null))));
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, java.util.List.of(), java.util.List.of(), "2019-01-01"))));
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, java.util.List.of(), java.util.List.of(), "not-a-date"))));
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, java.util.List.of(), java.util.List.of(), "2030-01-01"))));
+        assertTrue(service.storyProgress(user).watched().isEmpty());
+    }
+
+    @Test
+    void storyProgressCapsTheNumberOfEntries() {
+        var many = java.util.stream.IntStream.range(0, LearningService.MAX_STORIES + 1).mapToObj(i -> "story-" + i).toList();
+        assertEquals(LearningException.Code.INVALID_INPUT, codeOf(assertThrows(LearningException.class,
+                () -> service.mergeStoryProgress(user, many, java.util.List.of(), null))));
+    }
 }

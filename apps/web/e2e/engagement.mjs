@@ -24,6 +24,41 @@ async function axeCheck(page, name) {
     check(`${name} (${theme} theme) has no accessibility or contrast violations`, r.length === 0, r.join(" | "));
   }
 }
+
+/** Creates a public link for the certificate on the current page, checks what a visitor sees, then stops sharing. */
+async function shareLinkFlow(page, label, titleRe) {
+  await page.getByTestId("share-link-create").click();
+  await page.getByTestId("share-link-url").waitFor();
+  const url = await page.getByTestId("share-link-url").inputValue();
+  check(`${label}: a public link is created`, /\/shared-certificate\?c=[A-Za-z0-9_-]{22}$/.test(url), url);
+  const visitor = await browser.newContext({ viewport: { width: 375, height: 800 } });
+  const v = await visitor.newPage();
+  const vProblems = [];
+  v.on("pageerror", (e) => vProblems.push(String(e)));
+  await v.goto(url);
+  await v.getByTestId("shared-title").waitFor();
+  check(`${label}: a visitor without an account sees the certificate`, titleRe.test(await v.getByTestId("shared-title").innerText()));
+  check(`${label}: the name is hidden unless chosen`, (await v.getByTestId("shared-name").innerText()) === "An AlgoMigo learner");
+  const text = await v.locator("body").innerText();
+  check(`${label}: the public page shows no email or private details`, !/example\.com|Hopper/.test(text));
+  check(`${label}: the public page is kept out of search and referrers`, (await v.locator('meta[name="robots"]').getAttribute("content"))?.includes("noindex") && (await v.locator('meta[name="referrer"]').getAttribute("content")) === "no-referrer");
+  check(`${label}: the public page has no sideways scroll`, (await v.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
+  await axeCheck(v, `${label}: public certificate page`);
+  await page.getByTestId("share-link-name").check();
+  await page.getByTestId("share-link-create").click();
+  await page.getByText("Link updated.").waitFor();
+  await v.reload();
+  await v.getByTestId("shared-title").waitFor();
+  check(`${label}: choosing to show the name shows it`, (await v.getByTestId("shared-name").innerText()) === "Grace Hopper");
+  await page.getByTestId("share-link-stop").click();
+  await page.getByText(/no longer works/).waitFor();
+  await v.reload();
+  await v.getByRole("heading", { name: "This link is not available" }).waitFor();
+  check(`${label}: stopping sharing ends the link`, true);
+  check(`${label}: no visitor page errors`, vProblems.length === 0, vProblems.join(" | "));
+  await visitor.close();
+}
+
 for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["phone", { width: 375, height: 800 }]]) {
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
@@ -37,6 +72,7 @@ for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["ph
   await page.getByLabel("Name").fill("Grace Hopper");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("tr1cky-Passphrase!");
+  await page.getByRole("checkbox", { name: /accept the terms/ }).check();
   await page.getByRole("button", { name: /create account|register|sign up/i }).click();
   await page.getByRole("heading", { name: "My learning" }).waitFor();
 
@@ -87,6 +123,7 @@ for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["ph
   check(`${label}: certificate shows a date`, /20\d\d/.test(await page.getByTestId("certificate-date").innerText()));
   check(`${label}: certificate has no sideways scroll`, (await overflow()) <= 0, `${await overflow()}px`);
   await axeCheck(page, `${label}: certificate`);
+  await shareLinkFlow(page, `${label}: path certificate`, /Strings/);
   await page.emulateMedia({ media: "print" });
   check(`${label}: print view hides the buttons`, !(await page.getByRole("button", { name: /Print/ }).isVisible()));
   await page.emulateMedia({ media: "screen" });
@@ -109,6 +146,19 @@ for (const [label, viewport] of [["desktop", { width: 1200, height: 900 }], ["ph
   check(`${label}: the journey certificate shows the name, 135 stories and a date`, (await page.getByTestId("journey-certificate-name").innerText()) === "Grace Hopper" && /all 135 algorithm stories/.test(await page.getByTestId("journey-certificate").innerText()) && /20\d\d/.test(await page.getByTestId("journey-certificate-date").innerText()));
   check(`${label}: the journey certificate has no sideways scroll`, (await overflow()) <= 0, `${await overflow()}px`);
   await axeCheck(page, `${label}: journey certificate`);
+  const card = page.getByTestId("share-card-canvas");
+  await card.waitFor();
+  const ink = () => card.evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] > 200 && d[i + 1] > 200) n++; return n; });
+  const before = await ink();
+  check(`${label}: the share card is drawn`, before > 50, String(before));
+  await page.getByTestId("share-card-name").check();
+  check(`${label}: ticking the name box changes the picture`, (await ink()) !== before);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("share-card-download").click()]);
+  const png = await (await import("node:fs/promises")).readFile(await dl.path());
+  check(`${label}: the download is a real PNG`, png.subarray(0, 4).toString("hex") === "89504e47" && png.length > 5000, `${png.length} bytes`);
+  check(`${label}: the share card has no sideways scroll`, (await overflow()) <= 0, `${await overflow()}px`);
+  await shareLinkFlow(page, `${label}: journey certificate`, /Story Journey/);
+  check(`${label}: the public-link panel has no sideways scroll`, (await overflow()) <= 0, `${await overflow()}px`);
   check(`${label}: no page or console errors`, problems.length === 0, problems.join(" | "));
   await ctx.close();
 }

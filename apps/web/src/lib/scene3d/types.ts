@@ -39,7 +39,7 @@ export interface Actor3D {
 
 export interface Prop3D {
   id: string;
-  kind: "counter" | "spot" | "rack" | "link" | "beam" | "text";
+  kind: "counter" | "spot" | "rack" | "link" | "beam" | "text" | "lawn" | "bush";
   x: number;
   z: number;
   sign?: string;
@@ -47,6 +47,7 @@ export interface Prop3D {
   y?: number;
   /** A beam runs from (x, y, z) to this point: a branch, a road, a rope. */
   to?: { x: number; y: number; z: number };
+  /** Beam thickness; for a "lawn" the radius of the grass disc, for a "bush" the radius of the leafy ball. */
   thick?: number;
   color?: number;
   /** A beam with an arrowhead near its far end (a one-way road). */

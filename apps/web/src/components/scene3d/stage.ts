@@ -194,6 +194,8 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
     limbArm: new BoxGeometry(0.12, 0.5, 0.13).translate(0, -0.25, 0),
     ticket: new BoxGeometry(0.26, 0.16, 0.02),
     spot: new CircleGeometry(0.42, 28),
+    lawn: new CircleGeometry(1, 48),
+    bush: new SphereGeometry(1, 16, 12),
     counter: new BoxGeometry(0.7, 1.0, 2.1),
     top: new BoxGeometry(0.95, 0.08, 2.3),
     post: new CylinderGeometry(0.04, 0.04, 1.3, 8),
@@ -777,6 +779,20 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       sp.renderOrder = 11;
       sp.position.y = p.y ?? 0.2;
       g.add(sp);
+    } else if (p.kind === "lawn") {
+      const r = p.thick ?? 2;
+      const grass = new Mesh(geo.lawn, mat(p.color ?? 0x86b96b, 1));
+      grass.rotation.x = -Math.PI / 2;
+      grass.scale.set(r, r, 1);
+      grass.position.y = p.y ?? 0.012;
+      grass.receiveShadow = true;
+      g.add(grass);
+    } else if (p.kind === "bush") {
+      const r = p.thick ?? 0.5;
+      const leaves = new Mesh(geo.bush, mat(p.color ?? 0x4f9d4f, 0.9));
+      leaves.scale.set(r, r * 0.82, r);
+      leaves.castShadow = true;
+      g.add(leaves);
     } else if (p.kind === "link") {
       const bar = new Mesh(geo.link, mat(0x334155, 0.5));
       bar.position.y = 0.36;
@@ -794,7 +810,7 @@ export function createStage(canvas: HTMLCanvasElement, width: number, height: nu
       spot.receiveShadow = true;
       g.add(spot);
     }
-    g.position.set(p.kind === "beam" ? p.x : p.x, p.kind === "beam" ? (p.y ?? 0) : 0, p.z);
+    g.position.set(p.x, p.kind === "beam" || p.kind === "bush" ? (p.y ?? 0) : 0, p.z);
     scene.add(g);
     return g;
   }

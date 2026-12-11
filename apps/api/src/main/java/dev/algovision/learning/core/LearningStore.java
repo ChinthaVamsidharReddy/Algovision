@@ -15,6 +15,9 @@ public interface LearningStore {
 
     record Preferences(String language, String theme, double playbackSpeed) {}
 
+    /** One synced story fact. kind is WATCHED, CHAPTER_PASSED or JOURNEY_FINISHED. */
+    record StoryProgress(String kind, String item) {}
+
     Set<String> enabledLanguages();
 
     /** @return false when no published algorithm has this slug (nothing was written) */
@@ -39,4 +42,9 @@ public interface LearningStore {
 
     /** Best-effort audit trail row (VIEWED, COMPLETED, BOOKMARKED). */
     void logActivity(UUID userId, String eventType, String slug, Instant at);
+
+    List<StoryProgress> storyProgress(UUID userId);
+
+    /** Idempotent: facts that already exist are left alone. */
+    void addStoryProgress(UUID userId, List<StoryProgress> facts);
 }

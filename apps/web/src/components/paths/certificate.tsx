@@ -10,6 +10,8 @@ import { useAuth } from "../auth/auth-provider";
 import { useLearning } from "../learning/learning-provider";
 import { ProgressBar } from "../learning/progress-bar";
 import { PrintButton } from "../print-button";
+import { ShareCard } from "../share-card";
+import { ShareLink } from "../share-link";
 
 export function Certificate({ path }: { path: PathData }) {
   return (
@@ -90,6 +92,24 @@ function Inner({ path }: { path: PathData }) {
         <p data-testid="certificate-date">Completed on {date}</p>
         <p className="text-xs text-muted print:text-black">This is a record of study on AlgoMigo. It is not an accredited qualification.</p>
       </article>
+      <ShareCard
+        kicker="Learning path"
+        headline={`I completed the ${path.title} path`}
+        details={[`${steps.length} algorithms with step-by-step visualizations`, "Java, Python, C++ and C code"]}
+        day={day}
+        name={name}
+        fileName={`algomigo-${path.id}`}
+      />
+      <ShareLink
+        subject={{
+          kind: "PATH",
+          ref: path.id,
+          title: `I completed the ${path.title} path`,
+          details: [`${steps.length} algorithms with step-by-step visualizations`, "Java, Python, C++ and C code"],
+          completedOn: day,
+          steps,
+        }}
+      />
     </div>
   );
 }

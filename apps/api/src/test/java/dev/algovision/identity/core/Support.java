@@ -124,6 +124,11 @@ final class Support {
         }
 
         @Override
+        public synchronized void delete(UUID id) {
+            byId.remove(id);
+        }
+
+        @Override
         public synchronized void updatePasswordHash(UUID id, String hash) {
             Account a = byId.get(id);
             byId.put(id, new Account(a.id(), a.email(), hash, a.fullName(), a.active(), a.roles()));

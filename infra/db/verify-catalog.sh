@@ -112,5 +112,67 @@ OUT=$(q learning/put-preferences userId="$U" language=cpp theme=dark speed=3.0 |
 has "invalid speed rejected" "$OUT" "user_preferences"
 eq "empty language stores NULL" "$(q learning/put-preferences userId="$U" language= theme=dark speed=1.0 >/dev/null; sql "SELECT language_code IS NULL FROM user_preferences")" "t"
 
+# ---- story progress (batch 31) ------------------------------------------------------------------------------
+eq "no story progress yet" "$(q learning/story-progress-list userId="$U")" ""
+q learning/story-progress-add userId="$U" kind=WATCHED item=binary-search >/dev/null
+q learning/story-progress-add userId="$U" kind=WATCHED item=binary-search >/dev/null
+q learning/story-progress-add userId="$U" kind=CHAPTER_PASSED item=Searching >/dev/null
+q learning/story-progress-add userId="$U" kind=JOURNEY_FINISHED item=2026-12-01 >/dev/null
+eq "story progress add is idempotent and lists in kind order" "$(q learning/story-progress-list userId="$U" | paste -sd,)" "CHAPTER_PASSED|Searching,JOURNEY_FINISHED|2026-12-01,WATCHED|binary-search"
+OUT=$(q learning/story-progress-add userId="$U" kind=HACKED item=x || true)
+has "an unknown story progress kind is rejected" "$OUT" "story_progress"
+
+# ---- profile and certificate shares (batch 32) --------------------------------------------------------------
+eq "no profile yet" "$(q profile/find-profile userId="$U")" ""
+SAVE=(userId="$U" education=BACHELORS college=KARE branch=CSE dob=2003-05-21 gradYear=2026 scoreKind=CGPA score=8.30 termsVersion=2026-12 termsAt=2026-12-02T00:00:00Z)
+q profile/save-profile "${SAVE[@]}" >/dev/null
+eq "profile saves and reads back" "$(q profile/find-profile userId="$U" | cut -d'|' -f1-8)" "BACHELORS|KARE|CSE|2003-05-21|2026|CGPA|8.30|2026-12"
+eq "the terms time is stored as the same instant" "$(sql "SELECT terms_accepted_at = '2026-12-02T00:00:00Z' FROM user_profiles WHERE user_id='$U'")" "t"
+q profile/save-profile userId="$U" education=PHD college=MIT branch=AI dob=2003-05-21 gradYear=2027 scoreKind=PERCENTAGE score=91.50 termsVersion=2026-12 termsAt=2026-12-02T00:00:00Z >/dev/null
+eq "saving again replaces (one row)" "$(q profile/find-profile userId="$U" | cut -d'|' -f1,2,6,7)|$(sql "SELECT count(*) FROM user_profiles")" "PHD|MIT|PERCENTAGE|91.50|1"
+OUT=$(q profile/save-profile userId="$U" education=WIZARD college=x branch=x dob=2003-05-21 gradYear=2026 scoreKind=CGPA score=8 termsVersion=v termsAt=2026-12-02T00:00:00Z || true)
+has "an unknown education level is rejected" "$OUT" "user_profiles"
+OUT=$(q profile/save-profile userId="$U" education=PHD college=x branch=x dob=2003-05-21 gradYear=2026 scoreKind=CGPA score=10.5 termsVersion=v termsAt=2026-12-02T00:00:00Z || true)
+has "a CGPA above 10 is rejected" "$OUT" "ck_user_profiles_cgpa"
+OUT=$(sql "INSERT INTO user_profiles (user_id, score_kind) VALUES ('$U','CGPA')" || true)
+has "a result kind without a score is rejected" "$OUT" "ck_user_profiles_score_pair"
+q profile/update-name userId="$U" name="Ada King" >/dev/null
+eq "update-name changes the account name" "$(sql "SELECT full_name FROM users WHERE id='$U'")" "Ada King"
+
+TOKEN=AbCdEfGhIjKlMnOpQrStUv
+eq "journey-finished finds the synced finish fact" "$(q profile/journey-finished userId="$U")" "1"
+
+q learning/mark-completed userId="$U" slug=linear-search language=java at=$T2 >/dev/null
+q learning/mark-completed userId="$U" slug=bubble-sort language=java at=$T2 >/dev/null
+eq "count-completed counts the completed algorithms among the slugs" "$(q profile/count-completed userId="$U" slugs="linear-search','bubble-sort','binary-search")" "2"
+eq "count-completed ignores unknown slugs" "$(q profile/count-completed userId="$U" slugs="ghost")" "0"
+
+eq "the share is created and its token returned" "$(q profile/upsert-share userId="$U" token=$TOKEN kind=JOURNEY ref=story-journey title="I finished" details="135 stories" completedOn=2026-12-01 showName=false | head -1)" "$TOKEN"
+eq "upserting the same certificate keeps the first token" "$(q profile/upsert-share userId="$U" token=ZZZZZZZZZZZZZZZZZZZZZZ kind=JOURNEY ref=story-journey title="I finished it" details="135 stories" completedOn=2026-12-01 showName=true | head -1)|$(sql "SELECT count(*) FROM certificate_shares")" "$TOKEN|1"
+eq "list-shares returns it" "$(q profile/list-shares userId="$U")" "$TOKEN|JOURNEY|story-journey|I finished it|135 stories|2026-12-01|t"
+eq "the public view shows the name only when chosen" "$(q profile/find-public-share token=$TOKEN)" "JOURNEY|I finished it|135 stories|2026-12-01|Ada King"
+q profile/upsert-share userId="$U" token=$TOKEN kind=JOURNEY ref=story-journey title="I finished it" details="135 stories" completedOn=2026-12-01 showName=false >/dev/null
+eq "the public view hides the name by default" "$(q profile/find-public-share token=$TOKEN)" "JOURNEY|I finished it|135 stories|2026-12-01|"
+eq "the public view never exposes email, birth date or college" "$(q profile/find-public-share token=$TOKEN | grep -c 'example.com\|2003-05-21\|MIT' || true)" "0"
+OUT=$(q profile/upsert-share userId="$U" token=short kind=JOURNEY ref=x title=t details= completedOn=2026-12-01 showName=false || true)
+has "a malformed token is rejected" "$OUT" "certificate_shares"
+OUT=$(q profile/upsert-share userId="$U" token=AAAAAAAAAAAAAAAAAAAAAA kind=OTHER ref=x title=t details= completedOn=2026-12-01 showName=false || true)
+has "an unknown certificate kind is rejected" "$OUT" "certificate_shares"
+U2=$(sql "INSERT INTO users (email, password_hash, full_name) VALUES ('b@example.com','x','Bob') RETURNING id" | head -1)
+eq "another user cannot stop someone else's share" "$(q profile/delete-share userId="$U2" token=$TOKEN)" ""
+sql "UPDATE users SET status='DISABLED' WHERE id='$U'" >/dev/null
+eq "a disabled account's link stops working" "$(q profile/find-public-share token=$TOKEN)" ""
+sql "UPDATE users SET status='ACTIVE' WHERE id='$U'" >/dev/null
+eq "the owner can stop sharing" "$(q profile/delete-share userId="$U" token=$TOKEN | head -1)" "$TOKEN"
+eq "a stopped link no longer resolves" "$(q profile/find-public-share token=$TOKEN)" ""
+q profile/upsert-share userId="$U" token=$TOKEN kind=PATH ref=arrays-basics title=t details= completedOn=2026-12-01 showName=false >/dev/null
+q identity/delete-user id="$U" >/dev/null
+eq "delete-user.sql removes profile, shares and story progress" "$(sql "SELECT (SELECT count(*) FROM user_profiles)+(SELECT count(*) FROM certificate_shares)+(SELECT count(*) FROM story_progress)")" "0"
+
+# Account deletion must leave nothing behind: every foreign key into users has to cascade.
+eq "every foreign key into users cascades or clears on delete (granted_by is SET NULL)" "$(sql "SELECT count(*) FROM pg_constraint WHERE contype='f' AND confrelid='users'::regclass AND confdeltype NOT IN ('c','n')")" "0"
+q identity/delete-user id="$U2" >/dev/null
+eq "delete-user.sql leaves no users behind" "$(sql "SELECT count(*) FROM users")" "0"
+
 echo; echo "catalog verification: $PASS passed, $FAILN failed"
 [ "$FAILN" = 0 ]

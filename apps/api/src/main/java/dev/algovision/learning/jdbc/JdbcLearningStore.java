@@ -31,6 +31,8 @@ public class JdbcLearningStore implements LearningStore {
     private final String listBookmarks = SqlFiles.load("learning", "list-bookmarks");
     private final String getPreferences = SqlFiles.load("learning", "get-preferences");
     private final String putPreferences = SqlFiles.load("learning", "put-preferences");
+    private final String storyProgressList = SqlFiles.load("learning", "story-progress-list");
+    private final String storyProgressAdd = SqlFiles.load("learning", "story-progress-add");
     private final String logActivity = SqlFiles.load("learning", "log-activity");
 
     public JdbcLearningStore(JdbcClient jdbc) {
@@ -95,6 +97,21 @@ public class JdbcLearningStore implements LearningStore {
     public void savePreferences(UUID userId, Preferences p) {
         jdbc.sql(putPreferences).param("userId", userId).param("language", blank(p.language())).param("theme", p.theme())
                 .param("speed", BigDecimal.valueOf(p.playbackSpeed())).query((rs, n) -> 1).list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StoryProgress> storyProgress(UUID userId) {
+        return jdbc.sql(storyProgressList).param("userId", userId)
+                .query((rs, n) -> new StoryProgress(rs.getString("kind"), rs.getString("item"))).list();
+    }
+
+    @Override
+    @Transactional
+    public void addStoryProgress(UUID userId, List<StoryProgress> facts) {
+        for (StoryProgress fact : facts) {
+            jdbc.sql(storyProgressAdd).param("userId", userId).param("kind", fact.kind()).param("item", fact.item()).update();
+        }
     }
 
     /** Single autocommit statement on purpose: a failure here must never poison the caller's work. */

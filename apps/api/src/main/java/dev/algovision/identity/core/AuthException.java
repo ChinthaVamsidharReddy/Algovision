@@ -13,7 +13,8 @@ public class AuthException extends RuntimeException {
         TOO_MANY_ATTEMPTS,
         TOKEN_INVALID,
         TOKEN_REUSED,
-        RESET_TOKEN_INVALID
+        RESET_TOKEN_INVALID,
+        WRONG_PASSWORD
     }
 
     private static final long serialVersionUID = 1L;

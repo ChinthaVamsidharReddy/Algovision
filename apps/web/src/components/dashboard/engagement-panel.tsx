@@ -6,6 +6,7 @@ import { localDay, readDays } from "@/lib/activity-log";
 import { computeEngagement, type PathSteps } from "@/lib/engagement";
 import type { CategoryIds } from "@/lib/progress";
 import { solvedMarks } from "@/lib/practice/storage";
+import { useStorySyncVersion } from "@/lib/use-story-sync-version";
 import { readWatched } from "@/lib/story-progress";
 import { useLearning } from "../learning/learning-provider";
 
@@ -14,7 +15,8 @@ export function EngagementPanel({ groups, paths }: { groups: readonly CategoryId
   const learning = useLearning();
   const [local, setLocal] = useState<{ days: string[]; solved: { id: string; date: string | null }[]; today: string; watched: string[] } | null>(null);
   const allIds = useMemo(() => groups.flatMap((g) => g.ids), [groups]);
-  useEffect(() => setLocal({ days: readDays(), solved: solvedMarks(allIds), today: localDay(new Date()), watched: readWatched() }), [allIds]);
+  const syncVersion = useStorySyncVersion();
+  useEffect(() => setLocal({ days: readDays(), solved: solvedMarks(allIds), today: localDay(new Date()), watched: readWatched() }), [allIds, syncVersion]);
 
   const e = useMemo(
     () => computeEngagement({ progress: [...learning.progress.values()], solved: local?.solved ?? [], activityDays: local?.days ?? [], storiesWatched: local?.watched ?? [], groups, paths, today: local?.today ?? localDay(new Date()) }),

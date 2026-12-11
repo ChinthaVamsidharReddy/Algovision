@@ -10,8 +10,13 @@ import {
   readWatched,
 } from "@/lib/story-progress";
 import { RequireAuth } from "../auth/require-auth";
-import { useAuth } from "../auth/auth-provider";
+import { useAuth, useAuthClient } from "../auth/auth-provider";
+import { useStorySyncVersion } from "@/lib/use-story-sync-version";
 import { PrintButton } from "../print-button";
+import { ShareCard } from "../share-card";
+import { ShareLink } from "../share-link";
+import { JOURNEY_REF } from "@/lib/profile";
+import { syncStories } from "@/lib/story-sync";
 
 export function JourneyCertificate({
   storyIds,
@@ -35,14 +40,16 @@ function Inner({
   topics: readonly string[];
 }) {
   const auth = useAuth();
+  const client = useAuthClient();
   const [seen, setSeen] = useState<{
     watched: string[];
     passed: string[];
   } | null>(null);
   const [finished, setFinished] = useState<string | null>(null);
+  const syncVersion = useStorySyncVersion();
   useEffect(
     () => setSeen({ watched: readWatched(), passed: readPassedChapters() }),
-    [],
+    [syncVersion],
   );
   const p = useMemo(
     () =>
@@ -53,7 +60,7 @@ function Inner({
   );
   useEffect(() => {
     if (p?.done) setFinished(noteJourneyFinished(localDay(new Date())));
-  }, [p?.done]);
+  }, [p?.done, syncVersion]);
   const name = auth.status === "authenticated" ? auth.user.fullName : "";
 
   if (!p)
@@ -135,6 +142,31 @@ function Inner({
           qualification.
         </p>
       </article>
+      {finished ? (
+        <ShareCard
+          kicker="Story Journey"
+          headline="I finished the AlgoMigo Story Journey"
+          details={[
+            `${p.totalStories} algorithm stories watched`,
+            `${p.totalChapters} chapter quizzes passed`,
+          ]}
+          day={finished}
+          name={name}
+          fileName="algomigo-story-journey"
+        />
+      ) : null}
+      {finished ? (
+        <ShareLink
+          subject={{
+            kind: "JOURNEY",
+            ref: JOURNEY_REF,
+            title: "I finished the AlgoMigo Story Journey",
+            details: [`${p.totalStories} algorithm stories watched`, `${p.totalChapters} chapter quizzes passed`],
+            completedOn: finished,
+          }}
+          prepare={() => syncStories(client)}
+        />
+      ) : null}
     </div>
   );
 }

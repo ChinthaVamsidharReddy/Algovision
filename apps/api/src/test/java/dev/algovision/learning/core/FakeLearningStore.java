@@ -18,6 +18,7 @@ final class FakeLearningStore implements LearningStore {
     final Set<String> bookmarks = new LinkedHashSet<>();
     final List<String> activity = new ArrayList<>();
     final Map<UUID, Preferences> prefs = new LinkedHashMap<>();
+    final Map<UUID, Set<String>> stories = new LinkedHashMap<>();
     boolean failActivity;
 
     private static String key(UUID u, String slug) {
@@ -96,5 +97,17 @@ final class FakeLearningStore implements LearningStore {
         if (!failActivity) {
             activity.add(eventType + ":" + slug);
         }
+    }
+
+    @Override
+    public List<StoryProgress> storyProgress(UUID userId) {
+        return stories.getOrDefault(userId, Set.of()).stream()
+                .map(k -> new StoryProgress(k.substring(0, k.indexOf('/')), k.substring(k.indexOf('/') + 1))).toList();
+    }
+
+    @Override
+    public void addStoryProgress(UUID userId, List<StoryProgress> facts) {
+        Set<String> set = stories.computeIfAbsent(userId, u -> new LinkedHashSet<>());
+        facts.forEach(f -> set.add(f.kind() + "/" + f.item()));
     }
 }

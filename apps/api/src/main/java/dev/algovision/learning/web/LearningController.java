@@ -30,6 +30,10 @@ public class LearningController {
 
     public record PreferencesView(String language, String theme, double playbackSpeed) {}
 
+    public record StoriesBody(List<String> watched, List<String> chaptersPassed, String finishedOn) {}
+
+    public record StoriesView(List<String> watched, List<String> chaptersPassed, String finishedOn) {}
+
     public record ProgressResponse(List<LearningStore.Progress> progress) {}
 
     public record BookmarksResponse(List<LearningStore.Bookmark> bookmarks) {}
@@ -91,6 +95,21 @@ public class LearningController {
     public ResponseEntity<PreferencesView> savePreferences(
             @RequestBody PreferencesBody body, @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return noStore(view(learning.savePreferences(user(authorization), body.language(), body.theme(), body.playbackSpeed())));
+    }
+
+    @GetMapping("/me/stories")
+    public ResponseEntity<StoriesView> stories(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return noStore(stories(learning.storyProgress(user(authorization))));
+    }
+
+    @PutMapping("/me/stories")
+    public ResponseEntity<StoriesView> mergeStories(
+            @RequestBody StoriesBody body, @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return noStore(stories(learning.mergeStoryProgress(user(authorization), body.watched(), body.chaptersPassed(), body.finishedOn())));
+    }
+
+    private static StoriesView stories(LearningService.StoryView v) {
+        return new StoriesView(v.watched(), v.chaptersPassed(), v.finishedOn());
     }
 
     private UUID user(String authorization) {

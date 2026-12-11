@@ -23,6 +23,9 @@ const resets = new Map(); // hash -> {userId, used, expires}
 const access = new Map(); // token -> {userId, exp}
 const progress = new Map(); // userId -> Map(slug -> entry)
 const bookmarks = new Map(); // userId -> Set(slug)
+const profiles = new Map(); // userId -> profile fields + terms
+const shares = new Map(); // token -> share
+const stories = new Map(); // userId -> { watched:Set, chapters:Set, finishedOn }
 const GRACE_MS = 10_000; // mirrors auth.refresh-grace in the real API
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 export const log = [];
@@ -71,6 +74,13 @@ createServer(async (req, res) => {
   }
   if (path === "/__stub/log") return send(res, 200, { log });
   if (path === "/api/v1/health") return send(res, 200, { status: "UP", service: "stub-api" });
+  const pubm = /^\/api\/v1\/public\/certificates\/([^/]+)$/.exec(path);
+  if (pubm) {
+    const sh = shares.get(pubm[1]);
+    if (!/^[A-Za-z0-9_-]{22}$/.test(pubm[1]) || !sh) return problem(res, 404, "NOT_FOUND", "That certificate link does not exist.");
+    const owner = [...users.values()].find((u) => u.id === sh.userId);
+    return send(res, 200, { kind: sh.kind, title: sh.title, details: sh.details, completedOn: sh.completedOn, ...(sh.showName ? { name: owner.fullName } : {}) });
+  }
 
   if (path === "/api/v1/auth/register" && req.method === "POST") {
     const email = String(body.email ?? "").trim().toLowerCase();
@@ -111,6 +121,22 @@ createServer(async (req, res) => {
     if (rec) for (const r of refresh.values()) if (r.family === rec.family) r.revoked = true;
     return send(res, 204, undefined, { "Set-Cookie": cookie("", 0) });
   }
+  if (path === "/api/v1/auth/delete-account" && req.method === "POST") {
+    const user = authed(req);
+    if (!user) return problem(res, 401, "TOKEN_INVALID", "The session is not valid. Please sign in again.");
+    if (typeof body.password !== "string" || user.password !== body.password) {
+      user.wrong = (user.wrong ?? 0) + 1;
+      if (user.wrong > 5) return problem(res, 429, "TOO_MANY_ATTEMPTS", "Too many attempts. Please wait a few minutes and try again.");
+      return problem(res, 403, "WRONG_PASSWORD", "That password is not correct.");
+    }
+    for (const [k, r] of refresh) if (r.userId === user.id) refresh.delete(k);
+    for (const [k, a] of access) if (a.userId === user.id) access.delete(k);
+    for (const [k, sh] of shares) if (sh.userId === user.id) shares.delete(k);
+    for (const m of [progress, bookmarks, profiles, stories]) m.delete(user.id);
+    users.delete(user.email);
+    log.push("ACCOUNT DELETED " + user.email);
+    return send(res, 204, undefined, { "Set-Cookie": cookie("", 0) });
+  }
   if (path === "/api/v1/auth/forgot-password" && req.method === "POST") {
     const user = users.get(String(body.email ?? "").trim().toLowerCase());
     if (user) {
@@ -138,8 +164,68 @@ createServer(async (req, res) => {
     const mine = progress.get(user.id) ?? progress.set(user.id, new Map()).get(user.id);
     const marks = bookmarks.get(user.id) ?? bookmarks.set(user.id, new Set()).get(user.id);
     if (path === "/api/v1/auth/me") return send(res, 200, view(user));
+    if (path === "/api/v1/me/profile") {
+      const pr = profiles.get(user.id) ?? profiles.set(user.id, {}).get(user.id);
+      if (req.method === "PUT") {
+        const errors = [];
+        const today = new Date();
+        const maxDob = new Date(today.getFullYear() - 13, today.getMonth(), today.getDate()).toISOString().slice(0, 10);
+        if (body.fullName !== undefined && !String(body.fullName).trim()) errors.push({ field: "fullName", message: "Enter your name (up to 120 characters)." });
+        if (body.educationLevel !== undefined && !["HIGH_SCHOOL", "DIPLOMA", "BACHELORS", "MASTERS", "PHD", "OTHER"].includes(body.educationLevel)) errors.push({ field: "educationLevel", message: "Choose one of the listed levels." });
+        if (body.dateOfBirth !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth) && body.dateOfBirth >= "1940-01-01" && body.dateOfBirth <= maxDob)) errors.push({ field: "dateOfBirth", message: "You must be at least 13 years old to use AlgoMigo." });
+        if (body.graduationYear !== undefined && !(Number.isInteger(body.graduationYear) && body.graduationYear >= 1980 && body.graduationYear <= today.getFullYear() + 8)) errors.push({ field: "graduationYear", message: "Enter a valid year." });
+        if ((body.scoreKind === undefined) !== (body.score === undefined)) errors.push({ field: "score", message: "Give both the kind (CGPA or percentage) and the score, or neither." });
+        else if (body.scoreKind !== undefined && !(["CGPA", "PERCENTAGE"].includes(body.scoreKind) && typeof body.score === "number" && body.score >= 0 && body.score <= (body.scoreKind === "CGPA" ? 10 : 100))) errors.push({ field: "score", message: "Enter a valid score." });
+        if (!pr.termsAcceptedAt && body.acceptedTerms === false) errors.push({ field: "acceptedTerms", message: "Please accept the terms to continue." });
+        if (errors.length) return problem(res, 400, "INVALID_INPUT", "Please fix the highlighted fields.", { errors });
+        if (body.fullName !== undefined) user.fullName = String(body.fullName).trim().replace(/\s+/g, " ");
+        const termsAcceptedAt = pr.termsAcceptedAt ?? (body.acceptedTerms === true ? new Date().toISOString() : undefined);
+        const next = { termsAcceptedAt, termsVersion: termsAcceptedAt ? "2026-12" : undefined };
+        for (const k of ["educationLevel", "college", "branch", "dateOfBirth", "graduationYear", "scoreKind", "score"]) if (body[k] !== undefined && body[k] !== "") next[k] = body[k];
+        profiles.set(user.id, next);
+      }
+      return send(res, 200, { email: user.email, fullName: user.fullName, ...profiles.get(user.id) });
+    }
+    if (path === "/api/v1/me/certificates" && req.method === "GET") return send(res, 200, { shares: [...shares.entries()].filter(([, v]) => v.userId === user.id).map(([token, v]) => ({ token, ...v, userId: undefined })) });
+    if (path === "/api/v1/me/certificates" && req.method === "PUT") {
+      const kind = body.kind;
+      const ref = kind === "JOURNEY" ? "story-journey" : body.ref;
+      const title = String(body.title ?? "").trim();
+      if (!["JOURNEY", "PATH"].includes(kind) || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(String(ref)) || !title || title.length > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.completedOn)) || (body.details ?? []).length > 3) return problem(res, 400, "INVALID_INPUT", "Please fix the request.");
+      const earned = kind === "JOURNEY" ? !!stories.get(user.id)?.finishedOn : Array.isArray(body.steps) && body.steps.length > 0 && body.steps.every((sl) => mine.get(sl)?.status === "COMPLETED");
+      if (!earned) return problem(res, 422, "NOT_EARNED", "This certificate has not been earned on your account yet.");
+      const existing = [...shares.entries()].find(([, v]) => v.userId === user.id && v.kind === kind && v.ref === ref);
+      const token = existing ? existing[0] : randomUUID().replace(/-/g, "").slice(0, 22).padEnd(22, "x");
+      const rec = { userId: user.id, kind, ref, title, details: body.details ?? [], completedOn: body.completedOn, showName: body.showName === true };
+      shares.set(token, rec);
+      return send(res, 200, { token, ...rec, userId: undefined });
+    }
+    const delm = /^\/api\/v1\/me\/certificates\/([^/]+)$/.exec(path);
+    if (delm && req.method === "DELETE") {
+      const sh = shares.get(delm[1]);
+      if (!sh || sh.userId !== user.id) return problem(res, 404, "NOT_FOUND", "That certificate link does not exist.");
+      shares.delete(delm[1]);
+      res.writeHead(204, { "Cache-Control": "no-store" });
+      return res.end();
+    }
     if (path === "/api/v1/me/progress") return send(res, 200, { progress: [...mine.values()] });
     if (path === "/api/v1/me/bookmarks" && req.method === "GET") return send(res, 200, { bookmarks: [...marks].map((s) => ({ algorithmSlug: s, name: s, createdAt: new Date().toISOString() })) });
+    if (path === "/api/v1/me/stories") {
+      const mineS = stories.get(user.id) ?? stories.set(user.id, { watched: new Set(), chapters: new Set(), finishedOn: null }).get(user.id);
+      if (req.method === "PUT") {
+        const okId = (x) => typeof x === "string" && /^[a-z][a-z0-9-]{0,99}$/.test(x);
+        const okCh = (x) => typeof x === "string" && /^[A-Za-z0-9][A-Za-z0-9 ,&'()/+.-]{0,79}$/.test(x);
+        const w = body.watched ?? [];
+        const c = body.chaptersPassed ?? [];
+        const d = body.finishedOn ?? null;
+        const dayOk = d === null || (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2020-01-01" && d <= new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+        if (!Array.isArray(w) || !Array.isArray(c) || !w.every(okId) || !c.every(okCh) || !dayOk || new Set(w).size > 500 || new Set(c).size > 100) return problem(res, 400, "INVALID_INPUT", "Please fix the highlighted fields.");
+        w.forEach((x) => mineS.watched.add(x));
+        c.forEach((x) => mineS.chapters.add(x));
+        if (d && (!mineS.finishedOn || d < mineS.finishedOn)) mineS.finishedOn = d;
+      }
+      return send(res, 200, { watched: [...mineS.watched], chaptersPassed: [...mineS.chapters], finishedOn: mineS.finishedOn });
+    }
     let m = /^\/api\/v1\/me\/bookmarks\/([^/]+)$/.exec(path);
     if (m) {
       if (!SLUGS.has(m[1])) return problem(res, 404, "ALGORITHM_NOT_FOUND", "That algorithm does not exist.");

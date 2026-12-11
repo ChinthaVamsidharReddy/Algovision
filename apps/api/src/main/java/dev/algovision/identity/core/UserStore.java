@@ -24,4 +24,7 @@ public interface UserStore {
     void recordLogin(UUID id, Instant at);
 
     void updatePasswordHash(UUID id, String passwordHash);
+
+    /** Permanently removes the account. Everything the learner owns (progress, bookmarks, profile, shares) goes with it. */
+    void delete(UUID id);
 }

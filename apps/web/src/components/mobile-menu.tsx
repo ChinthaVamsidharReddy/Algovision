@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./auth/user-menu";
+import { MORE_LINKS, PRIMARY_LINKS } from "./nav-links";
 
 /**
  * Below the `lg` breakpoint the header links collapse into this menu so the header never grows wider than the
@@ -47,34 +47,15 @@ export function MobileMenu() {
       {open && (
         <nav id={id} aria-label="Main menu" className="absolute inset-x-0 top-full z-40 border-b border-border bg-surface px-4 pb-4 pt-2 shadow-lg">
           <div className="mx-auto flex max-w-md flex-col items-stretch gap-1">
-            <Link href="/home" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Home
-            </Link>
-            <Link href="/algorithms" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Algorithms
-            </Link>
-            <Link href="/paths" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Paths
-            </Link>
-            <Link href="/stories" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Stories
-            </Link>
-            <Link href="/practice" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Practice
-            </Link>
-            <Link href="/review" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Review
-            </Link>
-            <Link href="/compare" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Compare
-            </Link>
-            <Link href="/cheatsheet" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
-              Cheat sheet
+            {[...PRIMARY_LINKS, ...MORE_LINKS].map((l) => (
+              <Link key={l.href} href={l.href} aria-current={pathname === l.href || pathname.startsWith(`${l.href}/`) ? "page" : undefined} className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2 aria-[current=page]:bg-surface-2">
+                {l.label}
+              </Link>
+            ))}
+            <Link href="/settings" className="flex min-h-11 items-center rounded-md px-3 text-base font-medium hover:bg-surface-2">
+              Settings
             </Link>
             <UserMenu stacked />
-            <div className="mt-2 flex">
-              <ThemeToggle />
-            </div>
           </div>
         </nav>
       )}

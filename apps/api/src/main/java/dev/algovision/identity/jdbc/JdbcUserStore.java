@@ -26,6 +26,7 @@ public class JdbcUserStore implements UserStore {
     private final String create = Sql.load("create-user");
     private final String recordLogin = Sql.load("record-login");
     private final String updatePassword = Sql.load("update-password");
+    private final String deleteUser = Sql.load("delete-user");
 
     public JdbcUserStore(JdbcClient jdbc) {
         this.jdbc = jdbc;
@@ -68,6 +69,11 @@ public class JdbcUserStore implements UserStore {
     @Override
     public void updatePasswordHash(UUID id, String passwordHash) {
         jdbc.sql(updatePassword).param("hash", passwordHash).param("id", id).update();
+    }
+
+    @Override
+    public void delete(UUID id) {
+        jdbc.sql(deleteUser).param("id", id).update();
     }
 
     private record Row(UUID id, String email, String hash, String name, boolean active) {}

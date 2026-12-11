@@ -44,7 +44,8 @@ describe("MobileMenu", () => {
     expect(screen.getByRole("link", { name: "Algorithms" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign up" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /theme/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    expect(screen.queryByRole("button", { name: /theme/i })).toBeNull();
   });
 
   it("shows the member's links and a sign-out button when signed in", async () => {
@@ -52,7 +53,9 @@ describe("MobileMenu", () => {
     await userEvent.click(screen.getByRole("button", { name: /Menu/ }));
     expect(await screen.findByRole("link", { name: "My learning" })).toHaveAttribute("href", "/dashboard");
     expect(screen.getByRole("link", { name: "Bookmarks" })).toHaveAttribute("href", "/bookmarks");
-    expect(screen.getByText(/Hi, Ada/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "My profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.getAllByRole("link", { name: "Settings" })).toHaveLength(1);
+    expect(screen.getByText(/Signed in as Ada Lovelace/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
